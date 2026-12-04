@@ -1,0 +1,1908 @@
+<!doctype html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Server Cloner — Small Corner Labs</title>
+<script>try { document.documentElement.dataset.theme = localStorage.getItem('theme') === 'light' ? 'light' : 'dark'; } catch {}</script>
+<style>
+:root { --font:ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,Helvetica,Arial,sans-serif; --mono:ui-monospace,SFMono-Regular,Menlo,Consolas,"Liberation Mono",monospace; --side:272px; }
+:root, :root[data-theme="dark"] {
+  color-scheme:dark;
+  --bg:#0a0910; --bg-2:#100e18; --panel:#14121d; --panel-2:#1a1726; --line:rgba(255,255,255,.07); --line-2:rgba(255,255,255,.13);
+  --fg:#efeef7; --fg-2:#c3c0d6; --muted:#8d89a6;
+  --acc:#8b5cf6; --acc-2:#a78bfa; --pink:#ec4899; --acc-soft:rgba(139,92,246,.14); --acc-glow:rgba(139,92,246,.45);
+  --ok:#34d399; --ok-soft:rgba(52,211,153,.12); --warn:#fbbf24; --warn-soft:rgba(251,191,36,.11); --bad:#fb7185; --bad-soft:rgba(251,113,133,.12); --info:#60a5fa; --info-soft:rgba(96,165,250,.11);
+  --term:#07060b; --term-fg:#d9d6ea;
+  --shadow:0 1px 0 rgba(255,255,255,.04) inset, 0 12px 32px -16px rgba(0,0,0,.7);
+  --glow1:rgba(124,58,237,.20); --glow2:rgba(236,72,153,.08);
+}
+:root[data-theme="light"] {
+  color-scheme:light;
+  --bg:#f6f5fb; --bg-2:#efedf7; --panel:#fff; --panel-2:#faf9fe; --line:rgba(23,16,48,.08); --line-2:rgba(23,16,48,.15);
+  --fg:#16131f; --fg-2:#3d3852; --muted:#6c6784;
+  --acc:#7c3aed; --acc-2:#6d28d9; --acc-soft:rgba(124,58,237,.09); --acc-glow:rgba(124,58,237,.28);
+  --ok:#047857; --ok-soft:rgba(5,150,105,.09); --warn:#b45309; --warn-soft:rgba(217,119,6,.10); --bad:#e11d48; --bad-soft:rgba(225,29,72,.08); --info:#1d4ed8; --info-soft:rgba(29,78,216,.07);
+  --term:#14111d; --term-fg:#e4e1f0;
+  --shadow:0 1px 2px rgba(23,16,48,.04), 0 12px 30px -18px rgba(23,16,48,.25);
+  --glow1:rgba(124,58,237,.10); --glow2:rgba(236,72,153,.06);
+}
+* { box-sizing:border-box; }
+[hidden] { display:none !important; }
+html { -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; -webkit-text-size-adjust:100%; }
+body { margin:0; min-height:100vh; color:var(--fg); font:15px/1.55 var(--font); background:radial-gradient(900px 520px at 100% -8%, var(--glow1), transparent 62%), radial-gradient(700px 420px at 20% 110%, var(--glow2), transparent 60%), var(--bg); background-attachment:fixed; }
+::selection { background:var(--acc); color:#fff; }
+:focus-visible { outline:2px solid var(--acc-2); outline-offset:2px; }
+a { color:var(--acc-2); }
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+.skip { position:absolute; left:12px; top:-80px; z-index:99; padding:8px 14px; border-radius:10px; background:var(--acc); color:#fff; }
+.skip:focus { top:12px; }
+.ic { width:18px; height:18px; flex:0 0 auto; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; vertical-align:-3px; }
+.ic.sm { width:14px; height:14px; vertical-align:-2px; }
+.t-ok { color:var(--ok); } .t-bad { color:var(--bad); } .t-warn { color:var(--warn); }
+.small { font-size:13px; }
+
+/* Shell */
+.app { display:grid; grid-template-columns:var(--side) minmax(0,1fr); min-height:100vh; }
+.side { position:sticky; top:0; height:100vh; overflow:auto; display:flex; flex-direction:column; gap:22px; padding:22px 14px; border-right:1px solid var(--line); background:color-mix(in srgb, var(--bg-2) 80%, transparent); -webkit-backdrop-filter:blur(14px); backdrop-filter:blur(14px); }
+.brand { display:flex; align-items:center; gap:12px; padding:0 6px; min-width:0; }
+.logo { width:38px; height:38px; flex:0 0 auto; filter:drop-shadow(0 6px 16px var(--acc-glow)); }
+.brand b { display:block; font-size:15px; letter-spacing:-.01em; white-space:nowrap; }
+.brand small { display:block; color:var(--muted); font-size:12px; white-space:nowrap; }
+.demo { margin-left:auto; padding:2px 8px; border-radius:999px; font:700 10.5px/1.6 var(--font); letter-spacing:.08em; text-transform:uppercase; color:#fff; background:linear-gradient(135deg,#f59e0b,#ec4899); }
+.steps ol { list-style:none; margin:0; padding:0; display:grid; gap:4px; }
+.st { position:relative; }
+.st:not(:last-child)::after { content:""; position:absolute; left:25px; top:43px; height:14px; width:1px; background:var(--line-2); }
+.st.ok:not(:last-child)::after { background:color-mix(in srgb, var(--ok) 55%, transparent); }
+.st button { all:unset; box-sizing:border-box; display:flex; align-items:center; gap:12px; width:100%; padding:9px 10px; border-radius:12px; cursor:pointer; color:var(--fg-2); }
+.st button:hover { background:var(--acc-soft); color:var(--fg); }
+.st button:focus-visible { outline:2px solid var(--acc-2); }
+.st.cur button { background:linear-gradient(90deg, var(--acc-soft), transparent); color:var(--fg); box-shadow:inset 2px 0 0 var(--acc); }
+.st-dot { display:grid; place-items:center; width:30px; height:30px; flex:0 0 auto; border-radius:10px; border:1px solid var(--line-2); background:var(--panel); font:700 12px var(--font); color:var(--muted); }
+.st-dot.ok { color:var(--ok); border-color:color-mix(in srgb, var(--ok) 45%, transparent); background:var(--ok-soft); }
+.st-dot.warn { color:var(--warn); border-color:color-mix(in srgb, var(--warn) 45%, transparent); background:var(--warn-soft); }
+.st-dot.error { color:var(--bad); border-color:color-mix(in srgb, var(--bad) 45%, transparent); background:var(--bad-soft); }
+.st-dot.running { color:var(--acc-2); border-color:var(--acc); background:var(--acc-soft); }
+.st.cur .st-dot { box-shadow:0 0 0 4px var(--acc-soft); }
+.st-txt { display:grid; min-width:0; }
+.st-l { font-weight:600; font-size:14px; }
+.st-s { font-size:12px; color:var(--muted); }
+.st.ok .st-s { color:var(--ok); } .st.warn .st-s { color:var(--warn); } .st.error .st-s { color:var(--bad); } .st.running .st-s { color:var(--acc-2); }
+.side-foot { margin-top:auto; display:grid; gap:12px; }
+.pill { display:flex; align-items:center; gap:8px; min-height:40px; padding:8px 12px; border-radius:12px; border:1px solid var(--line); background:var(--panel); font-size:13px; color:var(--fg-2); }
+.pill .dot { width:8px; height:8px; flex:0 0 auto; border-radius:50%; background:var(--muted); }
+.pill.ok .dot { background:var(--ok); box-shadow:0 0 0 4px var(--ok-soft); }
+.pill.error .dot { background:var(--bad); box-shadow:0 0 0 4px var(--bad-soft); }
+.pill.run { color:var(--fg); border-color:color-mix(in srgb, var(--acc) 50%, transparent); box-shadow:0 0 24px -8px var(--acc-glow); }
+.ctrls { display:flex; gap:8px; align-items:center; }
+.seg { display:inline-flex; padding:3px; border-radius:999px; border:1px solid var(--line-2); background:var(--panel); }
+.seg button { all:unset; cursor:pointer; padding:5px 11px; border-radius:999px; font:650 12px/1.2 var(--font); color:var(--muted); letter-spacing:.03em; }
+.seg button:hover { color:var(--fg); }
+.seg button[aria-pressed="true"] { background:var(--fg); color:var(--bg); }
+.seg button:focus-visible { outline:2px solid var(--acc-2); }
+.icon-btn { display:inline-grid; place-items:center; width:36px; height:36px; padding:0; border-radius:999px; border:1px solid var(--line-2); background:var(--panel); color:var(--fg-2); cursor:pointer; }
+.icon-btn:hover { color:var(--fg); border-color:var(--acc); }
+.privacy { display:flex; gap:8px; margin:0; padding:0 4px; font-size:12px; line-height:1.5; color:var(--muted); }
+.privacy .ic { color:var(--ok); }
+
+/* Main */
+.main { display:flex; flex-direction:column; min-width:0; }
+.content { flex:1; width:100%; max-width:1080px; margin:0 auto; padding:36px 36px 20px; display:flex; flex-direction:column; }
+.panels { flex:1; }
+.eyebrow { margin:0 0 4px; font:700 12px/1.4 var(--font); letter-spacing:.12em; text-transform:uppercase; color:var(--acc-2); }
+h1 { margin:0; font-size:clamp(24px, 3.2vw, 32px); line-height:1.15; letter-spacing:-.025em; font-weight:750; }
+h1:focus { outline:none; }
+.lead { margin:8px 0 0; max-width:46rem; color:var(--fg-2); font-size:15.5px; }
+h2 { margin:0; font-size:16px; letter-spacing:-.01em; }
+h3 { margin:0 0 6px; font-size:14.5px; letter-spacing:-.01em; }
+.sub { color:var(--muted); font-size:13.5px; }
+.stack { display:grid; gap:16px; }
+.card { position:relative; min-width:0; background:var(--panel); border:1px solid var(--line); border-radius:18px; padding:22px; box-shadow:var(--shadow); }
+.card-h { display:flex; align-items:center; gap:10px; margin-bottom:14px; }
+.card-h > .ic { color:var(--acc-2); }
+.card-h .sub { margin-left:auto; }
+.grid2 { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap:16px; }
+.sec { margin-top:22px; }
+.hero { display:block; width:100%; max-width:540px; height:auto; margin:0 auto; }
+
+/* Form */
+.opts { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 280px), 1fr)); gap:12px; }
+.opt { display:flex; gap:12px; padding:16px; border:1px solid var(--line-2); border-radius:16px; background:var(--panel-2); cursor:pointer; }
+.opt:hover { border-color:var(--acc); }
+.opt:has(input:checked) { border-color:var(--acc); background:var(--acc-soft); box-shadow:0 0 0 3px var(--acc-soft); }
+.opt input { width:16px; height:16px; margin:3px 0 0; flex:0 0 auto; }
+.opt b { display:block; }
+.opt small { display:block; margin-top:4px; color:var(--muted); font-size:13px; line-height:1.5; }
+input[type=checkbox], input[type=radio] { accent-color:var(--acc); }
+.field { display:block; margin-top:12px; }
+.field > label { display:block; margin-bottom:6px; font-size:12.5px; font-weight:600; color:var(--fg-2); }
+.field > span { display:block; margin-bottom:6px; font-size:12.5px; font-weight:600; color:var(--fg-2); }
+input:not([type=radio]):not([type=checkbox]), textarea { width:100%; min-height:44px; padding:10px 12px; border:1px solid var(--line-2); border-radius:12px; background:var(--bg-2); color:var(--fg); font:inherit; font-size:15px; }
+input::placeholder, textarea::placeholder { color:var(--muted); opacity:.8; }
+input:not([type=radio]):not([type=checkbox]):focus, textarea:focus { outline:none; border-color:var(--acc); box-shadow:0 0 0 4px var(--acc-soft); }
+textarea { font:13px/1.5 var(--mono); min-height:96px; resize:vertical; }
+.row { display:flex; gap:12px; } .row > .field { flex:1; min-width:0; } .row > .field.port { flex:0 0 96px; }
+.pw { position:relative; display:block; }
+.pw input { padding-right:46px !important; }
+.pw .icon-btn { position:absolute; right:4px; top:4px; border:0; background:transparent; }
+.pw .icon-btn[aria-pressed="true"] { color:var(--acc-2); }
+.tag { display:inline-flex; align-items:center; gap:6px; padding:3px 10px; border-radius:999px; font:700 11px/1.5 var(--font); text-transform:uppercase; letter-spacing:.08em; }
+.tag.src { background:var(--warn-soft); color:var(--warn); } .tag.dst { background:var(--ok-soft); color:var(--ok); }
+details summary { cursor:pointer; font-size:13px; font-weight:600; color:var(--acc-2); }
+details.key { margin-top:14px; }
+.check { display:flex; gap:10px; align-items:flex-start; margin-top:12px; font-size:14px; cursor:pointer; }
+.check input { width:18px; height:18px; margin:2px 0 0; flex:0 0 auto; }
+.bw-mb { max-width:12rem; margin-left:28px; }
+
+/* Buttons */
+.actions { display:flex; flex-wrap:wrap; gap:12px; align-items:center; }
+.btn { position:relative; display:inline-flex; align-items:center; justify-content:center; gap:8px; min-height:44px; padding:10px 20px; border:1px solid transparent; border-radius:12px; font:650 14px/1.2 var(--font); color:#fff; text-decoration:none; cursor:pointer; background:linear-gradient(135deg, var(--acc), #a855f7 60%, var(--pink) 130%); box-shadow:0 8px 24px -10px var(--acc-glow), inset 0 1px 0 rgba(255,255,255,.18); }
+.btn:hover:not(:disabled) { filter:brightness(1.08); transform:translateY(-1px); }
+.btn:active:not(:disabled) { transform:none; }
+.btn.ghost { background:var(--panel-2); color:var(--fg); border-color:var(--line-2); box-shadow:none; }
+.btn.ghost:hover:not(:disabled) { border-color:var(--acc); filter:none; }
+.btn.danger { background:linear-gradient(135deg, #e11d48, #f97316); box-shadow:0 8px 24px -10px rgba(225,29,72,.5); }
+.btn.sm { min-height:34px; padding:6px 12px; font-size:13px; border-radius:10px; }
+.btn:disabled { opacity:.42; cursor:not-allowed; box-shadow:none; }
+.btn.loading > .ic { display:none; }
+.btn.loading::before, .spin { content:""; display:inline-block; width:14px; height:14px; flex:0 0 auto; border-radius:50%; border:2px solid currentColor; border-right-color:transparent; }
+.link { all:unset; cursor:pointer; color:var(--acc-2); font-weight:600; font-size:13px; }
+.link:hover { text-decoration:underline; }
+.link:focus-visible { outline:2px solid var(--acc-2); }
+
+/* Badges, callouts */
+.badge { display:inline-flex; align-items:center; gap:4px; padding:2px 9px; border-radius:999px; font:650 12px/1.6 var(--font); white-space:nowrap; background:var(--acc-soft); color:var(--acc-2); }
+.badge.ok { background:var(--ok-soft); color:var(--ok); } .badge.bad { background:var(--bad-soft); color:var(--bad); } .badge.warn { background:var(--warn-soft); color:var(--warn); }
+.callout { display:flex; gap:10px; align-items:flex-start; margin-top:10px; padding:12px 14px; border-radius:14px; border:1px solid; font-size:14px; }
+.callout > .ic { margin-top:2px; }
+.callout > div { min-width:0; overflow-wrap:anywhere; }
+.callout.ok { background:var(--ok-soft); border-color:color-mix(in srgb, var(--ok) 30%, transparent); } .callout.ok > .ic { color:var(--ok); }
+.callout.warn { background:var(--warn-soft); border-color:color-mix(in srgb, var(--warn) 30%, transparent); } .callout.warn > .ic { color:var(--warn); }
+.callout.bad { background:var(--bad-soft); border-color:color-mix(in srgb, var(--bad) 30%, transparent); } .callout.bad > .ic { color:var(--bad); }
+.callout.info { background:var(--info-soft); border-color:color-mix(in srgb, var(--info) 28%, transparent); } .callout.info > .ic { color:var(--info); }
+code, .mono { font-family:var(--mono); font-size:12.5px; }
+code { padding:1px 6px; border-radius:6px; background:var(--bg-2); border:1px solid var(--line); overflow-wrap:anywhere; }
+pre.code { margin:10px 0 0; padding:12px; max-height:280px; overflow:auto; border-radius:12px; background:var(--bg-2); border:1px solid var(--line); font:12px/1.5 var(--mono); }
+
+/* Data displays */
+.checks { list-style:none; margin:16px 0 0; padding:0; display:grid; gap:8px; }
+.chk { display:flex; gap:12px; align-items:flex-start; padding:12px 14px; border:1px solid var(--line); border-radius:14px; background:var(--panel-2); }
+.chk-ic { display:grid; place-items:center; width:28px; height:28px; flex:0 0 auto; border-radius:9px; }
+.chk.ok .chk-ic { background:var(--ok-soft); color:var(--ok); } .chk.error .chk-ic { background:var(--bad-soft); color:var(--bad); } .chk.warn .chk-ic { background:var(--warn-soft); color:var(--warn); }
+.chk-b { flex:1; min-width:0; overflow-wrap:anywhere; }
+.chk-b b { font-size:14px; }
+.chk-m { max-width:45%; text-align:right; overflow-wrap:anywhere; }
+.chips { display:inline-flex; flex-wrap:wrap; gap:6px; align-items:center; margin:4px 12px 0 0; }
+.stats { display:grid; grid-template-columns:repeat(auto-fit, minmax(140px, 1fr)); gap:10px; margin-top:12px; }
+.stat { padding:12px 14px; border:1px solid var(--line); border-radius:14px; background:var(--panel-2); }
+.stat span { display:block; font-size:12px; color:var(--muted); }
+.stat b { font-size:20px; letter-spacing:-.02em; }
+.tiles { display:grid; grid-template-columns:repeat(auto-fit, minmax(min(100%, 220px), 1fr)); gap:12px; }
+.tile { min-width:0; padding:16px; border:1px solid var(--line); border-radius:16px; background:var(--panel-2); }
+.tile-h { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-bottom:8px; color:var(--muted); font-size:12.5px; font-weight:600; }
+.tile-h .badge { margin-left:auto; }
+.tile-v { font-weight:650; font-size:15px; overflow-wrap:anywhere; }
+.meter { height:8px; margin-top:10px; border-radius:99px; background:var(--bg-2); border:1px solid var(--line); overflow:hidden; }
+.meter i { display:block; height:100%; border-radius:inherit; background:linear-gradient(90deg, var(--acc), var(--pink)); }
+.meter.over i { background:var(--bad); }
+.kv { display:grid; grid-template-columns:minmax(120px, 210px) minmax(0,1fr); margin:0; }
+.kv dt, .kv dd { margin:0; padding:10px 0; border-top:1px solid var(--line); overflow-wrap:anywhere; }
+.kv dt { padding-right:12px; color:var(--muted); font-size:13.5px; }
+.kv dd code { display:inline-block; margin:0 4px 4px 0; }
+@media (max-width:560px) { .kv { grid-template-columns:1fr; } .kv dd { border-top:0; padding-top:0; } }
+.tw { overflow-x:auto; }
+table { width:100%; border-collapse:collapse; font-size:13.5px; }
+th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:top; overflow-wrap:anywhere; }
+th { color:var(--muted); font-weight:600; font-size:12.5px; }
+tr:last-child > td { border-bottom:0; }
+.fp { border-color:color-mix(in srgb, var(--acc) 40%, transparent); background:linear-gradient(135deg, var(--acc-soft), transparent 70%), var(--panel); }
+.gate { list-style:none; margin:4px 0 0; padding:0; display:grid; gap:8px; }
+.gate li { display:flex; gap:10px; align-items:center; font-size:14px; color:var(--fg-2); }
+.gate li > .ic { color:var(--muted); }
+.gate li.ok { color:var(--fg); } .gate li.ok > .ic { color:var(--ok); }
+.gate .link { margin-left:auto; }
+
+/* Scan */
+.scan-bar { display:flex; flex-wrap:wrap; gap:16px; align-items:center; }
+.search { position:relative; flex:1 1 220px; }
+.search .ic { position:absolute; left:13px; top:13px; color:var(--muted); }
+.search input { padding-left:40px !important; }
+.total { flex:2 1 280px; }
+.tot-top { display:flex; flex-wrap:wrap; gap:4px 10px; align-items:baseline; }
+.tot-free { margin-left:auto; }
+.tier { margin-top:16px; border:1px solid var(--line); border-radius:18px; background:var(--panel); overflow:hidden; box-shadow:var(--shadow); }
+.tier-h { display:flex; flex-wrap:wrap; gap:10px 12px; align-items:center; padding:14px 16px; background:var(--panel-2); border-bottom:1px solid var(--line); }
+.tier-h h3 { margin:0; } .tier-h p { margin:0; }
+.tier-ic { display:grid; place-items:center; width:34px; height:34px; border-radius:10px; flex:0 0 auto; }
+.tier-must .tier-ic { background:var(--acc-soft); color:var(--acc-2); }
+.tier-should .tier-ic { background:var(--ok-soft); color:var(--ok); }
+.tier-optional .tier-ic { background:var(--info-soft); color:var(--info); }
+.tier-system .tier-ic { background:var(--bg-2); color:var(--muted); }
+.tier-meta { margin-left:auto; display:flex; gap:14px; align-items:center; }
+.tier-sum { font:600 12.5px var(--mono); color:var(--fg-2); white-space:nowrap; }
+.selall { display:flex; gap:6px; align-items:center; font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap; }
+.dirs { list-style:none; margin:0; padding:0; }
+.dir label { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:12px; align-items:center; padding:11px 16px; border-top:1px solid var(--line); cursor:pointer; }
+.dir:first-child label { border-top:0; }
+.dir label:hover { background:var(--acc-soft); }
+.dir input { width:18px; height:18px; margin:0; }
+.dir input:disabled, .dir input:disabled + * { cursor:not-allowed; }
+.dir-main { display:flex; flex-wrap:wrap; gap:4px 8px; align-items:center; min-width:0; }
+.dir-path { font:600 13.5px var(--mono); overflow-wrap:anywhere; }
+.dir-main > .ic { color:var(--muted); }
+.dir-reason { flex-basis:100%; font-size:12.5px; color:var(--muted); }
+.dir-size { font:600 13px var(--mono); color:var(--fg-2); white-space:nowrap; }
+.dir.off .dir-path, .dir.off .dir-size { color:var(--muted); }
+.dir.muted { opacity:.55; }
+.dir.muted label:hover { background:none; }
+
+/* Progress */
+.prog { margin-top:16px; padding:16px; border:1px solid var(--line); border-radius:16px; background:var(--panel-2); }
+.prog-top { display:flex; justify-content:space-between; align-items:baseline; gap:12px; }
+.prog-pct { font:750 28px/1 var(--font); letter-spacing:-.03em; background:linear-gradient(135deg, var(--acc-2), var(--pink)); -webkit-background-clip:text; background-clip:text; color:transparent; }
+.track { height:10px; margin-top:12px; border-radius:99px; background:var(--bg-2); border:1px solid var(--line); overflow:hidden; }
+.fill { width:0; height:100%; border-radius:inherit; background:linear-gradient(90deg, var(--acc), #a855f7, var(--pink), var(--acc)); background-size:200% 100%; box-shadow:0 0 18px var(--acc-glow); }
+.prog.indet .fill { width:35% !important; }
+.prog-stats { display:grid; grid-template-columns:repeat(3, minmax(0,1fr)); gap:8px; margin:12px 0 0; }
+.prog-stats dt { font-size:12px; color:var(--muted); }
+.prog-stats dd { margin:0; font:600 13.5px var(--mono); overflow-wrap:anywhere; }
+
+/* Results, empty states */
+.result { display:flex; gap:18px; align-items:center; margin-top:16px; padding:20px; border-radius:18px; border:1px solid var(--line); background:var(--panel-2); }
+.result > div { min-width:0; flex:1; }
+.result h3 { font-size:17px; }
+.result.ok { border-color:color-mix(in srgb, var(--ok) 35%, transparent); background:linear-gradient(135deg, var(--ok-soft), transparent 60%), var(--panel); }
+.result.warn { border-color:color-mix(in srgb, var(--warn) 35%, transparent); background:linear-gradient(135deg, var(--warn-soft), transparent 60%), var(--panel); }
+.result.bad { border-color:color-mix(in srgb, var(--bad) 35%, transparent); background:linear-gradient(135deg, var(--bad-soft), transparent 60%), var(--panel); }
+.result .actions { margin-top:12px; }
+.illus { width:96px; height:96px; flex:0 0 auto; }
+@media (max-width:560px) { .result { flex-direction:column; align-items:flex-start; } }
+.empty { display:grid; justify-items:center; gap:6px; padding:24px 16px; text-align:center; color:var(--muted); }
+.empty-art { width:160px; height:120px; }
+.empty p { margin:0; max-width:32rem; font-size:14px; }
+.ea-ring { fill:none; stroke:var(--line-2); stroke-dasharray:3 6; }
+.ea-ring2 { fill:var(--acc-soft); }
+.ea-dot { fill:var(--acc-2); opacity:.5; }
+.ea-tile { fill:var(--panel); stroke:var(--acc); stroke-width:1.5; }
+.ea-ic { color:var(--acc-2); }
+.ipbox { display:flex; flex-wrap:wrap; gap:10px; align-items:center; margin-top:14px; padding:12px 14px; border-radius:14px; border:1px dashed var(--line-2); background:var(--bg-2); }
+.ipbox code { font-size:17px; font-weight:700; border:0; background:none; padding:0; }
+.ipbox .btn { margin-left:auto; }
+
+/* Hero illustration */
+.hero .rk { fill:var(--panel-2); stroke:var(--line-2); stroke-width:1.5; }
+.hero .rk-new { stroke-width:2.5; }
+.hero .rk-slot { fill:var(--bg-2); stroke:var(--line); }
+.hero .led { fill:var(--ok); } .hero .led2 { fill:var(--acc-2); opacity:.6; }
+.hero .rk-ln { stroke:var(--line-2); stroke-width:3; stroke-linecap:round; }
+.hero .lap { fill:var(--panel-2); stroke:var(--line-2); stroke-width:1.5; }
+.hero .scr { fill:var(--bg-2); }
+.hero .prompt { fill:none; stroke:var(--acc-2); stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round; }
+.hero .h-l { fill:var(--fg); font:650 13px var(--font); }
+.hero .h-s { fill:var(--muted); font:11.5px var(--mono); }
+.lnk path { fill:none; }
+.lb-base { stroke:var(--line-2); stroke-width:2; stroke-dasharray:5 6; }
+.lb-flow { stroke:var(--acc-2); stroke-width:4.5; stroke-linecap:round; stroke-dasharray:.1 14; opacity:0; }
+.lnk.run .lb-flow, .lnk.ok .lb-flow { opacity:1; }
+.lnk.ok .lb-base { stroke:var(--ok); stroke-dasharray:none; opacity:.45; }
+.lnk.bad .lb-base { stroke:var(--bad); opacity:.85; }
+.lb-mk { display:none; }
+.lnk.ok .lb-mk, .lnk.bad .lb-mk { display:inline; }
+.lb-mk circle { fill:var(--panel); stroke-width:1.5; }
+.lnk.ok .lb-mk circle { stroke:var(--ok); } .lnk.bad .lb-mk circle { stroke:var(--bad); }
+.lb-mk path { fill:none; stroke-width:2; stroke-linecap:round; stroke-linejoin:round; }
+.mk-ok { stroke:var(--ok); } .mk-bad { stroke:var(--bad); }
+.lnk.ok .mk-bad, .lnk.bad .mk-ok { display:none; }
+
+/* Console */
+.console { position:sticky; bottom:12px; z-index:20; margin-top:28px; border:1px solid rgba(255,255,255,.1); border-radius:16px; background:var(--term); color:var(--term-fg); box-shadow:0 -10px 40px -18px rgba(0,0,0,.55), 0 20px 40px -20px rgba(0,0,0,.6); overflow:hidden; }
+.con-h { display:flex; flex-wrap:wrap; align-items:center; gap:8px; padding:8px 10px; }
+.con-body { border-top:1px solid rgba(255,255,255,.08); }
+.con-t { all:unset; display:flex; align-items:center; gap:8px; padding:6px 8px; border-radius:8px; cursor:pointer; font:650 13px var(--font); color:#fff; }
+.con-t:focus-visible, .tbtn:focus-visible { outline:2px solid #a78bfa; }
+.con-t[aria-expanded="false"] .chev { transform:rotate(-90deg); }
+.con-t.has-new::after { content:""; width:7px; height:7px; border-radius:50%; background:#fbbf24; }
+.con-count { font:12px var(--mono); color:#8d89a6; }
+.con-tools { display:flex; flex-wrap:wrap; gap:6px; align-items:center; margin-left:auto; }
+.console .seg { background:transparent; border-color:rgba(255,255,255,.14); }
+.console .seg button { color:#a9a5c0; }
+.console .seg button[aria-pressed="true"] { background:#efeef7; color:#0a0910; }
+.tbtn { all:unset; display:inline-flex; align-items:center; gap:6px; padding:6px 10px; border-radius:8px; border:1px solid rgba(255,255,255,.14); font:600 12px var(--font); color:#d9d6ea; cursor:pointer; }
+.tbtn:hover { background:rgba(255,255,255,.06); }
+.tbtn[aria-pressed="true"] { background:rgba(251,191,36,.14); color:#fbbf24; border-color:rgba(251,191,36,.4); }
+#log { margin:0; height:min(34vh, 300px); overflow:auto; padding:12px 14px; font:12.5px/1.55 var(--mono); white-space:pre-wrap; overflow-wrap:anywhere; color:var(--term-fg); }
+#log:empty::before { content:attr(data-empty); color:#6b6784; }
+#log .warn { color:#fbbf24; } #log .bad { color:#fb7185; } #log .ok { color:#34d399; } #log .sep { color:#a78bfa; font-weight:700; } #log .prog-l { color:#7dd3fc; }
+#log.f-warn > span:not(.warn):not(.bad):not(.sep) { display:none; }
+.foot { padding:18px 0 6px; font-size:12px; color:var(--muted); text-align:center; }
+
+/* Motion (opt-in) */
+@media (prefers-reduced-motion:no-preference) {
+  html { scroll-behavior:smooth; }
+  .btn, .opt, .st button, .seg button, .icon-btn, .tbtn, input, textarea, .dir label { transition:background-color .15s ease, border-color .15s ease, color .15s ease, box-shadow .15s ease, transform .15s ease, filter .15s ease; }
+  .step.open .step-body { animation:rise .35s cubic-bezier(.2,.7,.2,1); }
+  .spin, .btn.loading::before { animation:spin .8s linear infinite; }
+  .con-t .chev { transition:transform .2s ease; }
+  .fill { transition:width .5s ease; }
+  .prog.live .fill { animation:shimmer 2.2s linear infinite; }
+  .prog.indet .fill { animation:indet 1.3s ease-in-out infinite; }
+  .lb-flow { animation:flow 1s linear infinite; }
+  .hero .led { animation:blink 2.6s ease-in-out infinite; }
+  .illus .draw { stroke-dasharray:1; stroke-dashoffset:1; animation:draw .7s .15s ease forwards; }
+  .illus .spk { transform-box:fill-box; transform-origin:center; animation:twinkle 2.4s ease-in-out infinite; }
+  .illus .spk:nth-of-type(2) { animation-delay:.6s; } .illus .spk:nth-of-type(3) { animation-delay:1.2s; }
+  .illus .orbit { transform-origin:60px 60px; animation:spin 22s linear infinite; }
+  .st-dot.running { animation:pulse 1.6s ease-in-out infinite; }
+}
+@keyframes spin { to { transform:rotate(360deg); } }
+@keyframes rise { from { opacity:0; transform:translateY(8px); } }
+@keyframes shimmer { to { background-position:-200% 0; } }
+@keyframes indet { from { transform:translateX(-100%); } to { transform:translateX(300%); } }
+@keyframes flow { to { stroke-dashoffset:-14.1; } }
+@keyframes blink { 50% { opacity:.35; } }
+@keyframes draw { to { stroke-dashoffset:0; } }
+@keyframes twinkle { 50% { opacity:.3; transform:scale(.6); } }
+@keyframes pulse { 50% { box-shadow:0 0 0 7px var(--acc-soft); } }
+
+/* Accordion steps */
+.pagehead { display:flex; gap:16px; align-items:center; margin-bottom:22px; }
+.pagehead .logo { width:46px; height:46px; }
+.pagehead .lead { margin-top:4px; }
+.acc { display:grid; gap:12px; }
+.step { scroll-margin-top:16px; min-width:0; border:1px solid var(--line); border-radius:18px; background:var(--panel); box-shadow:var(--shadow); }
+.step.open { border-color:color-mix(in srgb, var(--acc) 38%, var(--line)); box-shadow:0 0 0 1px var(--acc-soft), 0 18px 50px -28px var(--acc-glow); }
+.step-h { margin:0; font-size:inherit; }
+.step-btn { all:unset; box-sizing:border-box; display:flex; align-items:center; gap:14px; width:100%; padding:15px 18px; border-radius:18px; cursor:pointer; }
+.step-btn:focus-visible { outline:2px solid var(--acc-2); outline-offset:-2px; }
+.step-btn:hover .step-name { color:var(--acc-2); }
+.step-btn .st-dot { width:34px; height:34px; }
+.step-ttl { display:grid; min-width:0; flex:0 1 auto; }
+.step-n { font:700 11px/1.4 var(--font); letter-spacing:.12em; text-transform:uppercase; color:var(--muted); }
+.step-name { font-size:17px; font-weight:700; letter-spacing:-.015em; }
+.step-sum { flex:1; min-width:0; display:flex; justify-content:flex-end; align-items:center; gap:8px; font-size:13px; color:var(--fg-2); }
+.step-sum > span { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.step.open .step-sum { visibility:hidden; }
+.step-btn > .chev { color:var(--muted); }
+.step.open .step-btn > .chev { transform:rotate(180deg); }
+.step-body { padding:2px 18px 20px; }
+.step-body > .lead:first-child { margin:0 0 16px; }
+.step-next { display:flex; justify-content:flex-end; gap:12px; margin-top:20px; }
+.disc { all:unset; box-sizing:border-box; display:flex; align-items:center; gap:10px; width:100%; cursor:pointer; }
+.disc:focus-visible { outline:2px solid var(--acc-2); outline-offset:2px; border-radius:10px; }
+.disc > .chev { color:var(--muted); flex:0 0 auto; }
+.disc[aria-expanded="true"] > .chev { transform:rotate(180deg); }
+.passed { margin-top:12px; padding:10px 14px; border:1px solid color-mix(in srgb, var(--ok) 30%, transparent); border-radius:14px; background:var(--ok-soft); }
+.passed > .disc { font-weight:600; font-size:14px; color:var(--ok); }
+.passed .checks { margin-top:10px; }
+.more { all:unset; box-sizing:border-box; display:block; width:100%; padding:10px 16px; border-top:1px solid var(--line); cursor:pointer; color:var(--acc-2); font-weight:600; font-size:13px; }
+.more:focus-visible { outline:2px solid var(--acc-2); outline-offset:-2px; }
+@media (prefers-reduced-motion:no-preference) { .step-btn > .chev, .disc > .chev { transition:transform .2s ease; } }
+@media (max-width:560px) {
+  .step-btn { flex-wrap:wrap; gap:6px 12px; padding:13px 14px; }
+  .step-btn > .chev { margin-left:auto; }
+  .step-sum { order:3; flex-basis:100%; justify-content:flex-start; }
+  .step.open .step-sum { display:none; }
+  .step-body { padding:2px 14px 16px; }
+  .pagehead .logo { display:none; }
+}
+
+/* Mobile: sidebar becomes a top bar */
+@media (max-width:900px) {
+  .app { grid-template-columns:minmax(0,1fr); }
+  .side { position:sticky; top:0; z-index:30; height:auto; overflow:visible; flex-direction:row; flex-wrap:wrap; align-items:center; gap:10px 12px; padding:10px 16px; border-right:0; border-bottom:1px solid var(--line); }
+  .brand { flex:1; padding:0; }
+  .logo { width:32px; height:32px; }
+  .brand small, .privacy { display:none; }
+  .side-foot { display:contents; }
+  .ctrls { order:2; }
+  .steps { order:3; flex-basis:calc(100% + 32px); min-width:0; margin:0 -16px; padding:0 16px 2px; overflow-x:auto; scrollbar-width:none; }
+  .steps ol { display:flex; gap:6px; width:max-content; }
+  .st::after { display:none; }
+  .st button { padding:5px 10px 5px 5px; gap:8px; }
+  .st:not(.cur) button { padding-right:5px; }
+  .st:not(.cur) .st-txt, .st-s { display:none; }
+  .pill { order:4; flex-basis:100%; min-height:32px; padding:5px 10px; }
+  .pill.idle { position:absolute; width:1px; height:1px; min-height:0; padding:0; border:0; overflow:hidden; clip:rect(0 0 0 0); }
+  .content { padding:20px 16px 12px; }
+  .step { scroll-margin-top:150px; }
+}
+@media (max-width:560px) {
+  .card { padding:16px; }
+  .lbl { position:absolute; width:1px; height:1px; overflow:hidden; clip:rect(0 0 0 0); white-space:nowrap; }
+  .chk { flex-wrap:wrap; } .chk-m { max-width:none; flex-basis:100%; text-align:left; }
+  .tier-meta { margin-left:0; width:100%; justify-content:space-between; }
+  .bw-mb { margin-left:0; }
+}
+</style>
+</head>
+<body>
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-server" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="7" rx="2"/><rect x="3" y="13" width="18" height="7" rx="2"/><path d="M7 7.5h.01M7 16.5h.01M11 7.5h6M11 16.5h6"/></symbol>
+  <symbol id="i-link" viewBox="0 0 24 24"><path d="M10 14a4 4 0 0 0 5.66 0l3-3a4 4 0 0 0-5.66-5.66l-1 1"/><path d="M14 10a4 4 0 0 0-5.66 0l-3 3a4 4 0 0 0 5.66 5.66l1-1"/></symbol>
+  <symbol id="i-clipboard" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 13l2 2 4-4"/></symbol>
+  <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+  <symbol id="i-copy" viewBox="0 0 24 24"><rect x="8" y="8" width="12" height="12" rx="2"/><path d="M16 8V6a2 2 0 0 0-2-2H6a2 2 0 0 0-2 2v8a2 2 0 0 0 2 2h2"/></symbol>
+  <symbol id="i-power" viewBox="0 0 24 24"><path d="M12 3v8M6.3 6.3a8 8 0 1 0 11.4 0"/></symbol>
+  <symbol id="i-globe" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></symbol>
+  <symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6 6 18"/></symbol>
+  <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 9v4M12 17h.01"/><path d="M10.3 3.9 2.4 18a2 2 0 0 0 1.7 3h15.8a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></symbol>
+  <symbol id="i-info" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+  <symbol id="i-circle" viewBox="0 0 24 24"><circle cx="12" cy="12" r="7"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+  <symbol id="i-terminal" viewBox="0 0 24 24"><path d="m4 17 6-5-6-5M12 19h8"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M9 5v14M15 5v14"/></symbol>
+  <symbol id="i-chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></symbol>
+  <symbol id="i-search" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></symbol>
+  <symbol id="i-arrow" viewBox="0 0 24 24"><path d="M5 12h14M13 6l6 6-6 6"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-key" viewBox="0 0 24 24"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l3 3"/></symbol>
+  <symbol id="i-shield" viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M9 14 4 9l5-5"/><path d="M4 9h11a5 5 0 0 1 0 10h-3"/></symbol>
+  <symbol id="i-zap" viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></symbol>
+  <symbol id="i-gauge" viewBox="0 0 24 24"><path d="m12 14 4-4"/><path d="M3.5 18a9 9 0 1 1 17 0"/></symbol>
+  <symbol id="i-disk" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M7 15h.01M11 15h6"/></symbol>
+  <symbol id="i-box" viewBox="0 0 24 24"><path d="m12 3 8 4.5v9L12 21l-8-4.5v-9z"/><path d="m4 7.5 8 4.5 8-4.5M12 12v9"/></symbol>
+  <symbol id="i-net" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-2h12v2"/></symbol>
+</svg>
+<a class="skip" href="#main" data-i18n="skip"></a>
+<div class="app">
+  <aside class="side">
+    <div class="brand">
+      <svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><defs><linearGradient id="lg" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#7c3aed"/><stop offset=".6" stop-color="#a855f7"/><stop offset="1" stop-color="#ec4899"/></linearGradient></defs><rect width="40" height="40" rx="11" fill="url(#lg)"/><rect x="8" y="8" width="16" height="16" rx="4.5" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2"/><rect x="15" y="15" width="17" height="17" rx="4.5" fill="#fff"/><path d="M19.5 21h8M19.5 26h5" stroke="#8b5cf6" stroke-width="2.2" stroke-linecap="round"/><circle cx="29" cy="11" r="2.2" fill="#fff"/></svg>
+      <div><b>Server Cloner</b><small>Small Corner Labs</small></div>
+      <span id="demoBadge" class="demo" hidden data-i18n-tip="demo_note">Demo</span>
+    </div>
+    <nav id="navWrap" class="steps" data-i18n-aria="steps_aria"><ol id="stepNav"></ol></nav>
+    <div class="side-foot">
+      <div id="status" class="pill idle" role="status" aria-live="polite"></div>
+      <div class="ctrls">
+        <div class="seg" role="group" data-i18n-aria="lang_group">
+          <button type="button" data-lang="en" aria-pressed="true" lang="en">EN</button>
+          <button type="button" data-lang="vi" aria-pressed="false" lang="vi">VI</button>
+        </div>
+        <button id="themeBtn" type="button" class="icon-btn"><svg class="ic"><use href="#i-sun"/></svg></button>
+      </div>
+      <p class="privacy"><svg class="ic sm"><use href="#i-lock"/></svg><span data-i18n="privacy"></span></p>
+    </div>
+  </aside>
+
+  <main id="main" class="main">
+    <div class="content">
+      <header class="pagehead">
+        <svg class="logo" viewBox="0 0 40 40" aria-hidden="true"><rect width="40" height="40" rx="11" fill="url(#lg)"/><rect x="8" y="8" width="16" height="16" rx="4.5" fill="none" stroke="#fff" stroke-opacity=".55" stroke-width="2"/><rect x="15" y="15" width="17" height="17" rx="4.5" fill="#fff"/><path d="M19.5 21h8M19.5 26h5" stroke="#8b5cf6" stroke-width="2.2" stroke-linecap="round"/></svg>
+        <div><p class="eyebrow" data-i18n="eyebrow"></p><h1 data-i18n="h1"></h1><p class="lead" data-i18n="lead"></p></div>
+      </header>
+
+      <div id="launchHelp" class="card" hidden>
+        <h2 data-i18n="launch_h"></h2>
+        <p data-i18n="launch_p"></p>
+        <a class="btn ghost" href="?demo=1"><svg class="ic"><use href="#i-zap"/></svg><span data-i18n="launch_demo"></span></a>
+      </div>
+
+      <div id="workflow" class="acc">
+        <section class="step" id="step-1" data-step="1">
+          <div class="step-body" id="body-1">
+            <p class="lead" data-i18n="s1_lead"></p>
+            <div id="modeBox" class="card">
+              <div class="card-h"><svg class="ic"><use href="#i-zap"/></svg><h3 data-i18n="mode_h"></h3></div>
+              <div class="opts">
+                <label class="opt"><input type="radio" name="mode" value="same" checked><span><b data-i18n="mode_same_t"></b><small data-i18n="mode_same_d"></small></span></label>
+                <label class="opt"><input type="radio" name="mode" value="upgrade"><span><b data-i18n="mode_up_t"></b><small data-i18n="mode_up_d"></small></span></label>
+              </div>
+              <div id="extraBox" hidden>
+                <label class="field"><span data-i18n="extra_l"></span><textarea id="extraPaths" spellcheck="false" placeholder="/data&#10;/var/lib/myapp"></textarea></label>
+              </div>
+            </div>
+            <form id="form" class="grid2" autocomplete="off" style="margin-top:16px">
+              <section class="card" data-side="source">
+                <div class="card-h"><svg class="ic"><use href="#i-server"/></svg><h3 data-i18n="src_h"></h3><span class="tag src" data-i18n="tag_src"></span></div>
+                <div class="row">
+                  <label class="field"><span>Host / IP</span><input name="host" required placeholder="1.2.3.4" spellcheck="false"></label>
+                  <label class="field port"><span>Port</span><input name="port" type="number" value="22" min="1" max="65535"></label>
+                </div>
+                <label class="field"><span>User</span><input name="username" value="root" spellcheck="false"></label>
+                <div class="field"><label for="pw-source" data-i18n="f_pass"></label><span class="pw"><input id="pw-source" name="password" type="password" autocomplete="new-password"><button type="button" class="icon-btn" data-pw="pw-source" aria-pressed="false" data-i18n-aria="show_pw"><svg class="ic"><use href="#i-eye"/></svg></button></span></div>
+                <details class="key"><summary><svg class="ic sm"><use href="#i-key"/></svg> <span data-i18n="f_key"></span></summary>
+                  <label class="field"><span class="sr" data-i18n="f_key"></span><textarea name="privateKey" spellcheck="false" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"></textarea></label></details>
+              </section>
+              <section class="card" data-side="target">
+                <div class="card-h"><svg class="ic"><use href="#i-server"/></svg><h3 data-i18n="dst_h"></h3><span class="tag dst" data-i18n="tag_dst"></span></div>
+                <div class="row">
+                  <label class="field"><span>Host / IP</span><input name="host" required placeholder="5.6.7.8" spellcheck="false"></label>
+                  <label class="field port"><span>Port</span><input name="port" type="number" value="22" min="1" max="65535"></label>
+                </div>
+                <label class="field"><span>User</span><input name="username" value="root" spellcheck="false"></label>
+                <div class="field"><label for="pw-target" data-i18n="f_pass"></label><span class="pw"><input id="pw-target" name="password" type="password" autocomplete="new-password"><button type="button" class="icon-btn" data-pw="pw-target" aria-pressed="false" data-i18n-aria="show_pw"><svg class="ic"><use href="#i-eye"/></svg></button></span></div>
+                <details class="key"><summary><svg class="ic sm"><use href="#i-key"/></svg> <span data-i18n="f_key"></span></summary>
+                  <label class="field"><span class="sr" data-i18n="f_key"></span><textarea name="privateKey" spellcheck="false" placeholder="-----BEGIN OPENSSH PRIVATE KEY-----"></textarea></label></details>
+              </section>
+            </form>
+            <div class="step-next">
+              <button id="btnClear" type="button" class="btn ghost"><svg class="ic"><use href="#i-trash"/></svg><span data-i18n="btn_clear"></span></button>
+              <button type="button" class="btn" data-next="1"><span data-i18n="next"></span><svg class="ic"><use href="#i-arrow"/></svg></button>
+            </div>
+          </div>
+        </section>
+
+        <section class="step" id="step-2" data-step="2">
+          <div class="step-body" id="body-2">
+            <p class="lead" data-i18n="s2_lead"></p>
+            <div id="heroConnect"></div>
+            <div class="actions" style="justify-content:center;margin-top:8px">
+              <button id="btnConnect" type="button" class="btn"><svg class="ic"><use href="#i-link"/></svg><span data-i18n="btn_connect"></span></button>
+            </div>
+            <div id="connectOut"></div>
+            <div class="step-next"><button type="button" class="btn ghost" data-next="2"><span data-i18n="next"></span><svg class="ic"><use href="#i-arrow"/></svg></button></div>
+          </div>
+        </section>
+
+        <section class="step" id="step-3" data-step="3">
+          <div class="step-body" id="body-3">
+            <p class="lead" data-i18n="s3_lead"></p>
+            <div class="actions"><button id="btnPreflight" type="button" class="btn"><svg class="ic"><use href="#i-clipboard"/></svg><span data-i18n="btn_pre"></span></button></div>
+            <div id="report" class="sec"></div>
+          </div>
+        </section>
+
+        <section class="step" id="step-4" data-step="4">
+          <div class="step-body" id="body-4">
+            <p class="lead" data-i18n="s4_lead"></p>
+            <div class="actions"><button id="btnScan" type="button" class="btn"><svg class="ic"><use href="#i-search"/></svg><span data-i18n="btn_scan"></span></button></div>
+            <div id="scanTools" class="card sec scan-bar" hidden>
+              <label class="search"><svg class="ic"><use href="#i-search"/></svg><span class="sr" data-i18n="sc_search"></span><input id="scanQ" type="search" data-i18n-ph="sc_search" spellcheck="false"></label>
+              <div id="scanTotal" class="total" aria-live="polite"></div>
+            </div>
+            <p id="scanNoMatch" class="sub" hidden data-i18n="sc_none_match"></p>
+            <div id="scanOut"></div>
+            <div class="step-next"><button type="button" class="btn" data-next="4"><span data-i18n="sc_confirm"></span><svg class="ic"><use href="#i-arrow"/></svg></button></div>
+          </div>
+        </section>
+
+        <section class="step" id="step-5" data-step="5">
+          <div class="step-body" id="body-5">
+            <p class="lead" data-i18n="s5_lead"></p>
+            <div class="grid2">
+              <section id="bwBox" class="card">
+                <div class="card-h"><svg class="ic"><use href="#i-gauge"/></svg><h3 data-i18n="bw_h"></h3></div>
+                <p class="sub" style="margin:0" data-i18n="bw_d"></p>
+                <label class="check"><input type="radio" name="bw" value="auto" checked> <span data-i18n="bw_auto"></span></label>
+                <label class="check"><input type="radio" name="bw" value="manual"> <span data-i18n="bw_manual"></span></label>
+                <div id="bwManual" hidden><label class="field bw-mb"><span>MB/s</span><input id="bwMb" type="number" min="0.1" max="10000" step="any" value="50" inputmode="decimal"></label></div>
+                <label class="check"><input type="radio" name="bw" value="none"> <span data-i18n="bw_none"></span></label>
+                <p id="bwHint" class="sub" style="margin:10px 0 0"></p>
+              </section>
+              <section class="card">
+                <div class="card-h"><svg class="ic"><use href="#i-shield"/></svg><h3 data-i18n="g_h"></h3></div>
+                <div id="cloneGate"></div>
+                <div id="cloneSum" class="sec"></div>
+              </section>
+            </div>
+            <div class="actions sec"><button id="btnClone" type="button" class="btn" disabled><svg class="ic"><use href="#i-copy"/></svg><span data-i18n="btn_clone"></span></button></div>
+            <div id="progClone"></div>
+            <div id="cloneResult"></div>
+          </div>
+        </section>
+
+        <section class="step" id="step-6" data-step="6">
+          <div class="step-body" id="body-6">
+            <p class="lead" data-i18n="s6_lead"></p>
+            <div class="callout warn" style="margin:0 0 16px"><svg class="ic"><use href="#i-alert"/></svg><div data-i18n="cut_warn"></div></div>
+            <div class="grid2">
+              <section class="card"><div class="card-h"><svg class="ic"><use href="#i-server"/></svg><h3 data-i18n="cut_opts_h"></h3></div><div id="cutOpts"></div></section>
+              <section class="card"><div class="card-h"><svg class="ic"><use href="#i-shield"/></svg><h3 data-i18n="g_h"></h3></div><div id="cutGate"></div></section>
+            </div>
+            <div class="actions sec"><button id="btnCutover" type="button" class="btn danger" disabled><svg class="ic"><use href="#i-power"/></svg><span data-i18n="btn_cut"></span></button></div>
+            <div id="progCutover"></div>
+            <div id="cutResult"></div>
+          </div>
+        </section>
+
+        <section class="step" id="step-7" data-step="7">
+          <div class="step-body" id="body-7">
+            <p class="lead" data-i18n="s7_lead"></p>
+            <div class="grid2">
+              <section class="card"><div class="card-h"><svg class="ic"><use href="#i-globe"/></svg><h3 data-i18n="dns_h"></h3></div><div id="dnsOut"></div></section>
+              <section class="card"><div class="card-h"><svg class="ic"><use href="#i-undo"/></svg><h3 data-i18n="rb_h"></h3></div>
+                <p class="sub" style="margin:0 0 14px" data-i18n="rb_d"></p>
+                <button id="btnRollback" type="button" class="btn ghost"><svg class="ic"><use href="#i-undo"/></svg><span data-i18n="btn_rb"></span></button>
+                <div id="rbOut"></div>
+              </section>
+            </div>
+          </div>
+        </section>
+      </div>
+
+      <section id="console" class="console" data-i18n-aria="log_h">
+        <div class="con-h">
+          <button id="conToggle" type="button" class="con-t" aria-expanded="true" aria-controls="conBody"><svg class="ic chev"><use href="#i-chev"/></svg><svg class="ic"><use href="#i-terminal"/></svg><span data-i18n="log_h"></span></button>
+          <span id="logCount" class="con-count"></span>
+          <div class="con-tools">
+            <div class="seg" role="group" data-i18n-aria="log_filter">
+              <button type="button" data-filter="all" aria-pressed="true" data-i18n="log_all"></button>
+              <button type="button" data-filter="warn" aria-pressed="false" data-i18n="log_warn"></button>
+            </div>
+            <button id="conPause" type="button" class="tbtn" aria-pressed="false"><svg class="ic sm"><use href="#i-pause"/></svg><span class="lbl" data-i18n="log_pause"></span></button>
+            <button id="conCopy" type="button" class="tbtn"><svg class="ic sm"><use href="#i-copy"/></svg><span class="lbl" data-i18n="copy"></span></button>
+          </div>
+        </div>
+        <div id="conBody" class="con-body"><pre id="log" tabindex="0" data-i18n-aria="log_h"></pre></div>
+      </section>
+      <footer class="foot">© Small Corner Labs · Server Cloner</footer>
+    </div>
+  </main>
+</div>
+<script>
+const I18N = {
+  vi: {
+    lang_group: 'Ngôn ngữ',
+    skip: 'Bỏ qua tới nội dung',
+    steps_aria: 'Các bước',
+    theme_light: 'Chuyển sang giao diện sáng',
+    theme_dark: 'Chuyển sang giao diện tối',
+    demo_note: 'Chế độ demo — không kết nối máy chủ nào, mọi dữ liệu là giả lập.',
+    privacy: 'Mật khẩu và private key chỉ nằm trong bộ nhớ của app local, không được lưu.',
+    eyebrow: 'Chạy trên localhost',
+    h1: 'Clone VPS cũ sang VPS mới',
+    lead: 'Chuyển giữa hai máy chủ Linux cùng phiên bản hoặc nâng cấp trong cùng bản phân phối. Mật khẩu và khóa SSH riêng bạn nhập chỉ được app local dùng trong bộ nhớ để kết nối hai máy chủ.',
+    launch_h: 'Mở dashboard qua localhost',
+    launch_p: 'Trong thư mục đã giải nén, chạy npm ci rồi npm start. Sau đó mở http://127.0.0.1:3000/ trong trình duyệt.',
+    launch_demo: 'Xem bản demo',
+    s1: 'Máy chủ', s2: 'Kiểm tra kết nối', s3: 'Preflight', s4: 'Chọn thư mục', s5: 'Clone', s6: 'Cutover', s7: 'Đổi DNS / Rollback',
+    s1_lead: 'Chọn chế độ chuyển rồi nhập SSH của VPS cũ (nguồn) và VPS mới (đích). Cần root hoặc sudo không mật khẩu trên cả hai máy.',
+    s2_lead: 'Thử SSH từ máy bạn vào hai VPS, kiểm tra quyền root, công cụ cần thiết và đường truyền VPS mới → VPS cũ trước khi chuyển dữ liệu.',
+    s3_lead: 'Đọc thông tin hai VPS: hệ điều hành, dung lượng, dịch vụ, cổng, tên miền và fingerprint SSH. Xác nhận fingerprint để mở khoá Clone.',
+    s4_lead: 'Chọn thư mục sẽ chuyển. Bước này tuỳ chọn — bỏ qua thì dùng mặc định của chế độ đã chọn.',
+    s5_lead: 'Pass 1: VPS mới kéo dữ liệu từ VPS cũ bằng rsync trong khi app trên VPS cũ vẫn chạy.',
+    s6_lead: 'Pass 2: dừng app trên VPS cũ, sync phần thay đổi cuối, khởi động lại VPS mới rồi kiểm tra cổng và HTTP.',
+    s7_lead: 'Cutover đạt thì đổi A record sang IP VPS mới. Cần chạy lại VPS cũ thì dùng Rollback.',
+    step_of: 'Bước {n}/7',
+    st_todo: 'Chưa làm', st_running: 'Đang chạy', st_ok: 'Xong', st_warn: 'Cần xem', st_error: 'Lỗi',
+    next: 'Tiếp tục',
+    status_idle: 'Sẵn sàng',
+    status_running: 'Đang chạy: {job}…',
+    status_done: '{job}: xong',
+    status_failed: '{job}: lỗi',
+    mode_h: 'Chọn chế độ',
+    mode_same_t: 'Cùng version (copy nguyên ổ)',
+    mode_same_d: 'Nguồn và đích cùng distro + version (vd. Ubuntu 22.04 → 22.04): rsync toàn bộ ổ đĩa.',
+    mode_up_t: 'Khác version — nâng cấp (cài lại phần mềm + copy dữ liệu)',
+    mode_up_d: 'Đích là version mới hơn cùng distro (vd. Ubuntu 22.04 → 24.04): cài lại package bằng apt, copy dữ liệu/config chọn lọc, dump/restore DB. Không cho hạ version.',
+    extra_l: 'Đường dẫn dữ liệu thêm (mỗi dòng một path)',
+    src_h: 'VPS cũ (nguồn)',
+    dst_h: 'VPS mới (đích)',
+    tag_src: 'Nguồn', tag_dst: 'Đích',
+    f_pass: 'Mật khẩu',
+    f_key: 'Hoặc private key (PEM / OpenSSH)',
+    show_pw: 'Hiện mật khẩu',
+    btn_clear: 'Xóa mật khẩu và khóa đã nhập',
+    need_creds: 'Nhập host và mật khẩu hoặc private key cho {side} ở bước 1.',
+    sum_servers: '{src} → {dst} · {mode}',
+    hero_alt: 'Minh hoạ: máy bạn điều khiển hai VPS qua SSH, dữ liệu chảy từ VPS cũ sang VPS mới',
+    hero_src: 'VPS cũ', hero_dst: 'VPS mới',
+    btn_connect: 'Kiểm tra kết nối',
+    c_empty: 'Chưa kiểm tra. Bấm “Kiểm tra kết nối” để thử SSH và đo đường truyền.',
+    c_local: 'Máy của bạn',
+    c_ls: 'Máy bạn → VPS cũ',
+    c_lt: 'Máy bạn → VPS mới',
+    c_ts: 'VPS mới → VPS cũ (đường rsync)',
+    c_latency: 'Độ trễ', c_bw: 'Băng thông',
+    c_root: 'Quyền root / sudo',
+    c_root_ok: 'có', c_root_bad: 'không có root / sudo không mật khẩu',
+    c_tools: 'Công cụ cần thiết',
+    c_hints: 'Gợi ý',
+    c_ok_all: 'Kết nối ổn — sẵn sàng chạy Preflight.',
+    c_bad: 'Có kiểm tra chưa đạt — xem chi tiết bên dưới.',
+    c_passed: 'Tất cả kiểm tra đạt ({n})',
+    c_passed_some: '{n} kiểm tra đạt',
+    sum_connect: 'Kết nối OK · {lat} · {bw}',
+    sum_hints: '{n} gợi ý',
+    sum_connect_bad: 'Kết nối chưa đạt',
+    btn_pre: 'Chạy Preflight',
+    pf_empty: 'Chưa có kết quả Preflight.',
+    sum_pf: 'Preflight OK · {n} cảnh báo',
+    sum_pf_fp: 'chưa xác nhận fingerprint',
+    ip_hint: 'Chọn có thay IP hay không ở bước Cutover.',
+    btn_scan: 'Quét thư mục',
+    sc_empty: 'Chưa quét. Bước này tuỳ chọn — bỏ qua thì dùng mặc định của chế độ đã chọn.',
+    sc_search: 'Tìm thư mục…',
+    sc_none_match: 'Không có thư mục nào khớp.',
+    sc_confirm: 'Dùng lựa chọn này',
+    tier_must: 'Bắt buộc', tier_must_d: 'Khoá — luôn được chuyển.',
+    tier_should: 'Nên chuyển', tier_should_d: 'Đã chọn sẵn — bỏ chọn nếu không cần.',
+    tier_optional: 'Tuỳ chọn', tier_optional_d: 'Không chọn sẵn — tick nếu muốn chuyển.',
+    tier_system: 'Hệ thống', tier_system_d: 'Không chọn được. Chế độ nâng cấp: cài lại từ apt trên VPS mới.',
+    tier_meta: '{n} thư mục · {size} · chọn {sel}',
+    sel_all: 'Chọn tất cả',
+    show_more: 'Xem thêm {n}',
+    show_less: 'Thu gọn',
+    sc_timeout: 'quá thời gian',
+    sc_net: 'Ổ mạng',
+    sc_total: 'Đã chọn {n} thư mục · {size}',
+    sc_unknown: '+{n} chưa rõ dung lượng',
+    sc_free: 'Đích còn trống {free}',
+    sc_over: 'Vượt dung lượng trống trên đích — bỏ bớt thư mục hoặc nới ổ đĩa.',
+    sc_no_pf: 'Chạy Preflight để so với dung lượng trống của đích.',
+    sc_symlinks: 'Symlink phát hiện được',
+    sum_scan_default: 'Mặc định của chế độ (chưa quét)',
+    bw_h: 'Băng thông Clone (pass 1)',
+    bw_d: 'Giới hạn tốc độ rsync để app trên VPS cũ vẫn chạy mượt. Cutover luôn chạy hết tốc độ.',
+    bw_auto: 'Tự động (đo nhanh, dùng 60%)',
+    bw_manual: 'Nhập tay (MB/s)',
+    bw_none: 'Không giới hạn',
+    bw_measured: 'Đường truyền đo được ở bước 2: {mb} MB/s.',
+    g_h: 'Điều kiện',
+    g_pf: 'Preflight đã chạy',
+    g_compat: 'Hệ điều hành tương thích',
+    g_disk: 'Đích đủ dung lượng',
+    g_fp: 'Đã xác nhận fingerprint',
+    g_cloned: 'Clone pass 1 thành công',
+    g_open: 'Mở bước',
+    sum_folders: 'Thư mục',
+    btn_clone: 'Bắt đầu Clone (pass 1)',
+    p_label: 'Tiến độ rsync',
+    p_done: 'Đã chuyển', p_speed: 'Tốc độ', p_eta: 'Còn lại',
+    p_wait: 'Đang chuẩn bị…',
+    sum_clone: 'Clone xong · {size}',
+    cut_warn: 'Downtime vài phút: app trên VPS cũ sẽ bị dừng trong lúc Cutover.',
+    cut_opts_h: 'Thay IP nguồn',
+    ip_none: 'Không có file nào chứa IP nguồn — không cần thay.',
+    ip_need_pf: 'Chạy Preflight để biết file nào chứa IP nguồn.',
+    btn_cut: 'Bắt đầu Cutover (pass 2)',
+    http_h: 'Kiểm tra HTTP',
+    http_checked: 'Đã kiểm tra', http_mism: 'Lệch',
+    th_domain: 'Tên miền', th_scheme: 'Giao thức', th_old: 'VPS cũ', th_new: 'VPS mới',
+    verify_raw: 'Chi tiết verify (JSON)',
+    go_dns: 'Tới bước đổi DNS',
+    go_rb: 'Tới Rollback',
+    sum_cut: 'Cutover OK · HTTP {n}',
+    dns_h: 'Đổi DNS',
+    dns_wait: 'Chưa có Cutover thành công — CHƯA đổi DNS.',
+    dns_how: 'Sửa A record của từng tên miền sang IP mới tại nhà cung cấp DNS, rồi chờ DNS cập nhật.',
+    dns_ip: 'IP VPS mới',
+    dns_domains: 'Tên miền cần đổi',
+    sum_dns: 'Đổi A record → {host}',
+    copy: 'Sao chép', copied: 'Đã chép',
+    rb_h: 'Rollback',
+    btn_rb: 'Rollback (khởi động lại VPS cũ)',
+    rb_d: 'Khởi động lại docker / DB / pm2 / process đã dừng trên VPS cũ — dùng khi Cutover lỗi.',
+    log_h: 'Nhật ký',
+    log_all: 'Tất cả', log_warn: 'Cảnh báo', log_filter: 'Lọc nhật ký',
+    log_pause: 'Dừng cuộn', log_lines: '{n} dòng', log_empty: 'Chưa có log.',
+    demo_cut_hint: '(demo) Bấm Cutover lần nữa để xem trường hợp thành công.',
+    log_busy: 'Đang có job khác chạy trên server — chờ nó xong.',
+    log_err: 'Lỗi: ',
+    log_fail: 'LỖI: ',
+    unknown: 'không rõ',
+    log_done: 'Hoàn tất.',
+    log_sse: '(mất kết nối SSE, đang thử lại…)',
+    confirm_cut: 'Cutover sẽ DỪNG app trên VPS cũ (downtime vài phút), sync lần cuối rồi khởi động lại VPS mới. Tiếp tục?',
+    confirm_rb: 'Khởi động lại docker / DB / pm2 / process đã dừng trên VPS cũ?',
+    no: 'KHÔNG',
+    none: 'không có',
+    r_os: 'Hệ điều hành',
+    r_src: 'Nguồn',
+    r_dst: 'Đích',
+    b_upgradable: 'Nâng cấp được',
+    b_match: 'Khớp',
+    b_blocked: 'Bị chặn',
+    r_mode: 'Chế độ',
+    mode_up_short: 'Nâng cấp (cài lại phần mềm + copy dữ liệu)',
+    mode_same_short: 'Cùng version (copy nguyên ổ)',
+    r_disk: 'Dung lượng',
+    r_disk_v: 'Nguồn đã dùng {used} · Đích còn trống {free}',
+    b_enough: 'Đủ',
+    b_short: 'Không đủ',
+    r_mounts: 'Mount phụ',
+    r_mounts_warn: 'Không được copy tự động:',
+    docker_yes: 'Có cài · {n} container',
+    docker_no: 'Không cài',
+    r_db: 'DB service',
+    r_ports: 'Cổng đang listen',
+    r_install_h: 'Sẽ cài trên đích',
+    r_manual: 'Package thủ công (apt-mark showmanual)',
+    n_pkgs: '{n} package',
+    r_dbdump: 'DB sẽ dump/restore',
+    r_datapaths: 'Path dữ liệu sẽ copy',
+    th_name: 'Tên',
+    restart_manual: '(cần start tay sau boot)',
+    r_procs_h: 'Process chạy tay (sẽ chuyển thành systemd service)',
+    th_cwd: 'Thư mục',
+    th_cmd: 'Lệnh',
+    r_ip_h: 'File chứa IP nguồn (hardcode)',
+    replace_ip: 'Thay IP nguồn bằng IP đích trong các file trên (khi Cutover)',
+    r_fp_h: 'SSH host-key fingerprint (xác nhận đúng máy)',
+    fp_ok: 'Tôi đã đối chiếu fingerprint với console của nhà cung cấp VPS (vd. <code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code>) — đúng máy của tôi',
+    pkg_failed: '<b>Không cài được {n} package trên đích</b> (cài tay nếu cần): ',
+    clone_ok: 'Clone pass 1 xong',
+    clone_bad: 'Clone có lỗi',
+    clone_next: 'App nguồn vẫn đang chạy. Khi sẵn sàng downtime vài phút, bấm <b>Cutover</b>.',
+    ports_missing: ' Thiếu cổng: {list}.',
+    cut_ok: 'Cutover OK',
+    cut_dns: '<b>Đổi A record Cloudflare sang {host}</b>',
+    cut_bad: 'Verify chưa đạt',
+    cut_bad_body: '<b>CHƯA đổi DNS.</b>{missing} Kiểm tra VPS đích; VPS nguồn đang dừng — bấm <b>Rollback</b> nếu cần chạy lại nguồn.',
+    cred_note: '<b>Lưu ý:</b> mật khẩu / SSH key của VPS mới giờ GIỐNG VPS cũ (đã copy <code>/etc/shadow</code> và <code>authorized_keys</code>). Đăng nhập VPS mới bằng credential của VPS cũ.',
+    rb_done: 'Đã khởi động lại app trên VPS cũ.',
+    r_domains: 'Tên miền (kiểm tra HTTP khi Cutover)',
+    http_ok: 'HTTP: {n} kiểm tra khớp với VPS cũ.',
+    http_skip: 'Bỏ qua kiểm tra HTTP: {why}.',
+    http_bad: ' HTTP khác VPS cũ: {list}.',
+  },
+  en: {
+    lang_group: 'Language',
+    skip: 'Skip to content',
+    steps_aria: 'Steps',
+    theme_light: 'Switch to light theme',
+    theme_dark: 'Switch to dark theme',
+    demo_note: 'Demo mode — no servers are contacted; all data is simulated.',
+    privacy: 'Passwords and private keys stay in the local app’s memory and are never saved.',
+    eyebrow: 'Runs on localhost',
+    h1: 'Clone an old VPS to a new one',
+    lead: 'Move between Linux servers on the same release, or upgrade within one distribution. The local app uses the SSH passwords and private keys you enter in memory to connect to both servers.',
+    launch_h: 'Open the dashboard through localhost',
+    launch_p: 'In the extracted folder, run npm ci and then npm start. Open http://127.0.0.1:3000/ in your browser.',
+    launch_demo: 'Try the demo',
+    s1: 'Servers', s2: 'Connection check', s3: 'Preflight', s4: 'Choose folders', s5: 'Clone', s6: 'Cutover', s7: 'DNS / Rollback',
+    s1_lead: 'Pick a migration mode, then enter SSH access for the old VPS (source) and the new VPS (target). Both need root or passwordless sudo.',
+    s2_lead: 'Try SSH from your computer to both servers, check root access, required tools and the new → old VPS link before any data moves.',
+    s3_lead: 'Read both servers: operating system, disk, services, ports, domains and SSH fingerprints. Confirm the fingerprints to unlock Clone.',
+    s4_lead: 'Choose which folders to move. This step is optional — skip it to use the defaults of the chosen mode.',
+    s5_lead: 'Pass 1: the new VPS pulls data from the old one with rsync while apps on the old VPS keep running.',
+    s6_lead: 'Pass 2: stop the apps on the old VPS, sync the final changes, reboot the new VPS, then check ports and HTTP.',
+    s7_lead: 'When Cutover passes, point the A records to the new VPS. Need the old VPS back? Use Rollback.',
+    step_of: 'Step {n} of 7',
+    st_todo: 'To do', st_running: 'Running', st_ok: 'Done', st_warn: 'Needs attention', st_error: 'Error',
+    next: 'Continue',
+    status_idle: 'Ready',
+    status_running: 'Running: {job}…',
+    status_done: '{job}: done',
+    status_failed: '{job}: failed',
+    mode_h: 'Choose a mode',
+    mode_same_t: 'Same version (whole-disk copy)',
+    mode_same_d: 'Source and target run the same distro and version (e.g. Ubuntu 22.04 → 22.04): rsync the whole disk.',
+    mode_up_t: 'Different version — upgrade (reinstall software + copy data)',
+    mode_up_d: 'The target is a newer release of the same distro (e.g. Ubuntu 22.04 → 24.04): reinstall packages with apt, copy selected data/config, dump/restore databases. Downgrades are not allowed.',
+    extra_l: 'Extra data paths (one path per line)',
+    src_h: 'Old VPS (source)',
+    dst_h: 'New VPS (target)',
+    tag_src: 'Source', tag_dst: 'Target',
+    f_pass: 'Password',
+    f_key: 'Or private key (PEM / OpenSSH)',
+    show_pw: 'Show password',
+    btn_clear: 'Clear entered passwords and keys',
+    need_creds: 'Enter the host and a password or private key for {side} in step 1.',
+    sum_servers: '{src} → {dst} · {mode}',
+    hero_alt: 'Illustration: your computer controls both servers over SSH while data flows from the old VPS to the new one',
+    hero_src: 'Old VPS', hero_dst: 'New VPS',
+    btn_connect: 'Check connection',
+    c_empty: 'Not checked yet. Press “Check connection” to try SSH and measure the link.',
+    c_local: 'Your computer',
+    c_ls: 'You → old VPS',
+    c_lt: 'You → new VPS',
+    c_ts: 'New VPS → old VPS (rsync link)',
+    c_latency: 'Latency', c_bw: 'Bandwidth',
+    c_root: 'Root / sudo',
+    c_root_ok: 'yes', c_root_bad: 'no root / passwordless sudo',
+    c_tools: 'Required tools',
+    c_hints: 'Hints',
+    c_ok_all: 'Connections look good — ready for Preflight.',
+    c_bad: 'Some checks failed — see the details below.',
+    c_passed: 'All checks passed ({n})',
+    c_passed_some: '{n} checks passed',
+    sum_connect: 'Connection OK · {lat} · {bw}',
+    sum_hints: '{n} hint(s)',
+    sum_connect_bad: 'Connection check failed',
+    btn_pre: 'Run Preflight',
+    pf_empty: 'No Preflight result yet.',
+    sum_pf: 'Preflight OK · {n} warning(s)',
+    sum_pf_fp: 'fingerprints not confirmed',
+    ip_hint: 'Choose whether to replace the IP in the Cutover step.',
+    btn_scan: 'Scan folders',
+    sc_empty: 'Not scanned yet. This step is optional — skip it to use the defaults of the chosen mode.',
+    sc_search: 'Search folders…',
+    sc_none_match: 'No matching folders.',
+    sc_confirm: 'Use this selection',
+    tier_must: 'Must', tier_must_d: 'Locked — always transferred.',
+    tier_should: 'Recommended', tier_should_d: 'Pre-selected — untick what you don’t need.',
+    tier_optional: 'Optional', tier_optional_d: 'Not selected — tick to transfer.',
+    tier_system: 'System', tier_system_d: 'Not selectable. Upgrade mode: reinstalled from apt on the new VPS.',
+    tier_meta: '{n} folders · {size} · {sel} selected',
+    sel_all: 'Select all',
+    show_more: 'Show {n} more',
+    show_less: 'Show less',
+    sc_timeout: 'timed out',
+    sc_net: 'Network share',
+    sc_total: 'Selected {n} folders · {size}',
+    sc_unknown: '+{n} of unknown size',
+    sc_free: 'Target free {free}',
+    sc_over: 'Exceeds the free space on the target — deselect folders or grow the disk.',
+    sc_no_pf: 'Run Preflight to compare with the free space on the target.',
+    sc_symlinks: 'Symlinks found',
+    sum_scan_default: 'Mode defaults (not scanned)',
+    bw_h: 'Clone bandwidth (pass 1)',
+    bw_d: 'Limit rsync speed so apps on the old VPS keep running smoothly. Cutover always runs at full speed.',
+    bw_auto: 'Automatic (quick measurement, use 60%)',
+    bw_manual: 'Manual (MB/s)',
+    bw_none: 'No limit',
+    bw_measured: 'Link measured in step 2: {mb} MB/s.',
+    g_h: 'Requirements',
+    g_pf: 'Preflight completed',
+    g_compat: 'Compatible operating systems',
+    g_disk: 'Enough disk on the target',
+    g_fp: 'Fingerprints confirmed',
+    g_cloned: 'Clone pass 1 succeeded',
+    g_open: 'Open step',
+    sum_folders: 'Folders',
+    btn_clone: 'Start Clone (pass 1)',
+    p_label: 'rsync progress',
+    p_done: 'Transferred', p_speed: 'Speed', p_eta: 'Remaining',
+    p_wait: 'Preparing…',
+    sum_clone: 'Clone done · {size}',
+    cut_warn: 'A few minutes of downtime: apps on the old VPS are stopped during Cutover.',
+    cut_opts_h: 'Replace source IP',
+    ip_none: 'No files contain the source IP — nothing to replace.',
+    ip_need_pf: 'Run Preflight to find files that contain the source IP.',
+    btn_cut: 'Start Cutover (pass 2)',
+    http_h: 'HTTP check',
+    http_checked: 'Checked', http_mism: 'Mismatched',
+    th_domain: 'Domain', th_scheme: 'Scheme', th_old: 'Old VPS', th_new: 'New VPS',
+    verify_raw: 'Verify details (JSON)',
+    go_dns: 'Go to the DNS step',
+    go_rb: 'Go to Rollback',
+    sum_cut: 'Cutover OK · HTTP {n}',
+    dns_h: 'Update DNS',
+    dns_wait: 'No successful Cutover yet — do NOT change DNS.',
+    dns_how: 'Change the A record of each domain to the new IP at your DNS provider, then wait for DNS to update.',
+    dns_ip: 'New VPS IP',
+    dns_domains: 'Domains to update',
+    sum_dns: 'Point A records → {host}',
+    copy: 'Copy', copied: 'Copied',
+    rb_h: 'Rollback',
+    btn_rb: 'Rollback (restart old VPS)',
+    rb_d: 'Restart the docker / DB / pm2 / processes stopped on the old VPS — use this when Cutover fails.',
+    log_h: 'Log',
+    log_all: 'All', log_warn: 'Warnings', log_filter: 'Filter log',
+    log_pause: 'Pause scroll', log_lines: '{n} lines', log_empty: 'No log yet.',
+    demo_cut_hint: '(demo) Press Cutover again to see the success path.',
+    log_busy: 'Another job is running on the server — wait for it to finish.',
+    log_err: 'Error: ',
+    log_fail: 'FAILED: ',
+    unknown: 'unknown',
+    log_done: 'Done.',
+    log_sse: '(SSE connection lost, retrying…)',
+    confirm_cut: 'Cutover will STOP the apps on the old VPS (a few minutes of downtime), run a final sync, then reboot the new VPS. Continue?',
+    confirm_rb: 'Restart the docker / DB / pm2 / processes that were stopped on the old VPS?',
+    no: 'NO',
+    none: 'none',
+    r_os: 'Operating system',
+    r_src: 'Source',
+    r_dst: 'Target',
+    b_upgradable: 'Upgradable',
+    b_match: 'Match',
+    b_blocked: 'Blocked',
+    r_mode: 'Mode',
+    mode_up_short: 'Upgrade (reinstall software + copy data)',
+    mode_same_short: 'Same version (whole-disk copy)',
+    r_disk: 'Disk space',
+    r_disk_v: 'Source used {used} · Target free {free}',
+    b_enough: 'Enough',
+    b_short: 'Not enough',
+    r_mounts: 'Extra mounts',
+    r_mounts_warn: 'Not copied automatically:',
+    docker_yes: 'Installed · {n} container(s)',
+    docker_no: 'Not installed',
+    r_db: 'DB services',
+    r_ports: 'Listening ports',
+    r_install_h: 'Will be installed on the target',
+    r_manual: 'Manually installed packages (apt-mark showmanual)',
+    n_pkgs: '{n} packages',
+    r_dbdump: 'Databases to dump/restore',
+    r_datapaths: 'Data paths to copy',
+    th_name: 'Name',
+    restart_manual: '(start manually after boot)',
+    r_procs_h: 'Manually started processes (will become systemd services)',
+    th_cwd: 'Directory',
+    th_cmd: 'Command',
+    r_ip_h: 'Files with the source IP hardcoded',
+    replace_ip: 'Replace the source IP with the target IP in the files above (during Cutover)',
+    r_fp_h: 'SSH host-key fingerprints (confirm the right machines)',
+    fp_ok: 'I compared these fingerprints with my VPS provider’s console (e.g. <code>ssh-keygen -lf /etc/ssh/ssh_host_ed25519_key.pub</code>) and they are my machines',
+    pkg_failed: '<b>{n} package(s) could not be installed on the target</b> (install manually if needed): ',
+    clone_ok: 'Clone pass 1 done',
+    clone_bad: 'Clone had errors',
+    clone_next: 'Apps on the source are still running. When you can afford a few minutes of downtime, press <b>Cutover</b>.',
+    ports_missing: ' Missing ports: {list}.',
+    cut_ok: 'Cutover OK',
+    cut_dns: '<b>Point the Cloudflare A record to {host}</b>',
+    cut_bad: 'Verification failed',
+    cut_bad_body: '<b>Do NOT change DNS yet.</b>{missing} Check the target VPS; the source VPS is stopped — press <b>Rollback</b> if you need to restart it.',
+    cred_note: '<b>Note:</b> the new VPS now has the SAME passwords / SSH keys as the old one (<code>/etc/shadow</code> and <code>authorized_keys</code> were copied). Log in to the new VPS with the old VPS credentials.',
+    rb_done: 'Apps on the old VPS were restarted.',
+    r_domains: 'Domains (HTTP check during Cutover)',
+    http_ok: 'HTTP: {n} check(s) match the old VPS.',
+    http_skip: 'HTTP check skipped: {why}.',
+    http_bad: ' HTTP differs from the old VPS: {list}.',
+  },
+};
+
+let lang = (() => {
+  try { const s = localStorage.getItem('lang'); if (s === 'vi' || s === 'en') return s; } catch {}
+  return 'en';
+})();
+// Dictionary strings are trusted markup; callers escape every value passed in `v`.
+const t = (k, v = {}) => (I18N[lang][k] ?? I18N.en[k] ?? k).replace(/\{(\w+)\}/g, (m, x) => (x in v ? v[x] : m));
+
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const hb = (n) => {
+  n = Number(n);
+  if (!Number.isFinite(n)) return '—';
+  const u = ['B', 'KB', 'MB', 'GB', 'TB'];
+  let i = 0;
+  while (n >= 1024 && i < u.length - 1) { n /= 1024; i++; }
+  return (i && n < 100 ? n.toFixed(1) : Math.round(n)) + ' ' + u[i];
+};
+const num = (x, d = 0) => (x == null || x === '' || !Number.isFinite(+x) ? '—' : (+x).toLocaleString(lang, { maximumFractionDigits: d }));
+const ic = (id, cls = '') => `<svg class="ic ${cls}" aria-hidden="true"><use href="#${id}"/></svg>`;
+const badge = (ok, yes = 'OK', no = t('no')) => `<span class="badge ${ok ? 'ok' : 'bad'}">${ok ? yes : no}</span>`;
+const CALL_IC = { ok: 'i-check', warn: 'i-alert', bad: 'i-x', info: 'i-info' };
+const callout = (kind, html) => `<div class="callout ${kind}">${ic(CALL_IC[kind])}<div>${html}</div></div>`;
+const ST_IC = { ok: 'i-check', warn: 'i-alert', error: 'i-x' };
+// Rebuild a region only when its markup changed, so focus inside it survives no-op renders.
+const setHTML = (el, h) => { if (el._h !== h) { el._h = h; el.innerHTML = h; } };
+const reduced = matchMedia('(prefers-reduced-motion: reduce)');
+const narrow = matchMedia('(max-width: 900px)');
+
+const DEMO = new URLSearchParams(location.search).get('demo') === '1';
+const local = location.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]'].includes(location.hostname);
+
+const STEPS = ['s1', 's2', 's3', 's4', 's5', 's6', 's7'];
+const JOB_STEP = { Connect: 2, Preflight: 3, Scan: 4, Clone: 5, Cutover: 6, Rollback: 7 };
+const STEP_JOB = { 2: 'Connect', 3: 'Preflight', 4: 'Scan', 5: 'Clone', 6: 'Cutover', 7: 'Rollback' };
+const JOB_BTN = { Connect: 'btnConnect', Preflight: 'btnPreflight', Scan: 'btnScan', Clone: 'btnClone', Cutover: 'btnCutover', Rollback: 'btnRollback' };
+const JOB_LABEL = { Connect: 's2', Preflight: 's3', Scan: 's4', Clone: 's5', Cutover: 's6', Rollback: 'rb_h' };
+const jobName = (j) => (JOB_LABEL[j] ? t(JOB_LABEL[j]) : j ?? '');
+
+const state = {
+  busy: false, job: null, open: new Set([1]), cur: 1, lastMsg: null, errors: {}, progress: {},
+  connect: null, passedOpen: false, preflight: null, fpOk: false, replaceIp: false,
+  scan: null, scanKey: '', sel: new Map(), tierOpen: {}, tierMore: {},
+  clone: null, cloned: false, cutover: null, rollback: false,
+};
+
+function cred(side) {
+  const box = document.querySelector(`[data-side="${side}"]`);
+  const v = (n) => box.querySelector(`[name="${n}"]`).value;
+  const c = { host: v('host').trim(), port: Number(v('port')) || 22, username: v('username').trim() || 'root' };
+  if (v('password')) c.password = v('password');
+  if (v('privateKey').trim()) c.privateKey = v('privateKey');
+  return c;
+}
+const credOk = (side) => { const c = cred(side); return !!c.host && !!(c.password || c.privateKey); };
+const mode = () => document.querySelector('input[name="mode"]:checked').value;
+const extraPaths = () => (mode() === 'upgrade' ? $('extraPaths').value.split('\n').map((x) => x.trim()).filter(Boolean) : []);
+const opts = () => ({ mode: mode(), extraPaths: extraPaths() });
+const bwChoice = () => document.querySelector('input[name="bw"]:checked').value;
+const bwlimit = () => (bwChoice() === 'manual' ? Number($('bwMb').value) : bwChoice());
+const fps = () => state.preflight?.fingerprints;
+const confirmedFps = () => (state.fpOk && fps() ? { expectedFingerprints: fps() } : {});
+const scanKey = () => { const s = cred('source'); return `${mode()}|${s.host}|${s.port}|${s.username}`; };
+
+// Folder selection → API: includePaths = selected non-must rows, excludePaths = unselected should/optional rows.
+const isSel = (d) => (d.locked || d.tier === 'system' ? !!d.selected : !!state.sel.get(d.path));
+function pathsSel() {
+  if (!state.scan) return {};
+  const includePaths = [], excludePaths = [];
+  for (const d of state.scan.dirs) {
+    if (d.tier !== 'should' && d.tier !== 'optional') continue;
+    (isSel(d) ? includePaths : excludePaths).push(d.path);
+  }
+  return { includePaths, excludePaths };
+}
+function selTotals() {
+  let n = 0, bytes = 0, unknown = 0;
+  for (const d of state.scan?.dirs || []) if (isSel(d)) { n++; if (d.bytes == null) unknown++; else bytes += Number(d.bytes) || 0; }
+  return { n, bytes, unknown };
+}
+const freeBytes = () => state.preflight?.disk?.targetFreeBytes;
+const overCap = () => !!state.scan && freeBytes() != null && selTotals().bytes > freeBytes();
+
+function statusOf(n) {
+  const job = STEP_JOB[n];
+  if (state.busy && state.job === job) return 'running';
+  if (job && state.errors[job]) return 'error';
+  switch (n) {
+    case 1: return credOk('source') && credOk('target') ? 'ok' : 'todo';
+    case 2: return !state.connect ? 'todo' : state.connect.ok ? 'ok' : 'error';
+    case 3: {
+      const p = state.preflight;
+      if (!p) return 'todo';
+      if (!(p.compatible ?? p.osMatch) || !p.disk?.ok) return 'error';
+      return state.fpOk ? 'ok' : 'warn';
+    }
+    case 4: return !state.scan ? 'todo' : overCap() ? 'warn' : 'ok';
+    case 5: return !state.clone ? 'todo' : state.clone.ok ? 'ok' : 'warn';
+    case 6: return !state.cutover ? 'todo' : state.cutover.ok ? 'ok' : 'error';
+    case 7: return state.rollback || state.cutover?.ok ? 'ok' : 'todo';
+  }
+  return 'todo';
+}
+
+// One-line summary shown on a collapsed step card.
+function sumOf(n) {
+  const job = STEP_JOB[n], st = statusOf(n);
+  if (st === 'running') return (n === 5 || n === 6) && state.progress[job] ? `${t('st_running')} · ${state.progress[job].pct}%` : t('st_running');
+  if (job && state.errors[job]) return esc(state.errors[job]);
+  switch (n) {
+    case 1: {
+      const s = cred('source').host, d = cred('target').host;
+      return s || d ? t('sum_servers', { src: esc(s || '?'), dst: esc(d || '?'), mode: mode() === 'upgrade' ? t('mode_up_short') : t('mode_same_short') }) : '';
+    }
+    case 2: {
+      const c = state.connect;
+      if (!c) return '';
+      if (!c.ok) return t('sum_connect_bad');
+      const L = c.link || {};
+      return t('sum_connect', { lat: L.latencyMs != null ? num(L.latencyMs) + ' ms' : '—', bw: L.bandwidthMBps != null ? num(L.bandwidthMBps, 1) + ' MB/s' : '—' })
+        + (c.hints?.length ? ' · ' + t('sum_hints', { n: c.hints.length }) : '');
+    }
+    case 3: {
+      const p = state.preflight;
+      if (!p) return '';
+      if (st === 'error') return (p.compatible ?? p.osMatch) ? `${t('r_disk')}: ${t('b_short')}` : t('b_blocked');
+      return t('sum_pf', { n: (p.warnings || []).length }) + (state.fpOk ? '' : ' · ' + t('sum_pf_fp'));
+    }
+    case 4: { if (!state.scan) return t('sum_scan_default'); const s = selTotals(); return t('sc_total', { n: s.n, size: hb(s.bytes) }); }
+    case 5: return !state.clone ? '' : !state.clone.ok ? t('clone_bad') : state.progress.Clone?.bytes ? t('sum_clone', { size: esc(state.progress.Clone.bytes) }) : t('clone_ok');
+    case 6: {
+      const r = state.cutover, h = r?.verify?.http;
+      if (!r) return '';
+      return r.ok ? t('sum_cut', { n: h && !h.skipped ? `${esc(h.checked - (h.mismatches?.length || 0))}/${esc(h.checked)}` : '—' }) : t('cut_bad');
+    }
+    case 7: return state.rollback ? t('rb_done') : state.cutover?.ok ? t('sum_dns', { host: esc(cred('target').host) }) : '';
+  }
+  return '';
+}
+
+function renderSteps() {
+  STEPS.forEach((k, i) => {
+    const n = i + 1, st = statusOf(n), open = state.open.has(n), cur = n === state.cur;
+    const dot = `<span class="st-dot ${st}" aria-hidden="true">${st === 'running' ? '<span class="spin"></span>' : ST_IC[st] ? ic(ST_IC[st]) : n}</span>`;
+    const li = $('nav-' + n), nb = li.firstElementChild;
+    li.className = `st ${st}${cur ? ' cur' : ''}`;
+    if (cur) nb.setAttribute('aria-current', 'step'); else nb.removeAttribute('aria-current');
+    nb.setAttribute('aria-label', `${n}. ${t(k)} — ${t('st_' + st)}`);
+    setHTML(nb, `${dot}<span class="st-txt"><span class="st-l">${t(k)}</span><span class="st-s">${t('st_' + st)}</span></span>`);
+    const sec = $('step-' + n), hbtn = $('hbtn-' + n), sum = sumOf(n);
+    sec.classList.toggle('open', open);
+    $('body-' + n).hidden = !open;
+    hbtn.setAttribute('aria-expanded', String(open));
+    setHTML(hbtn, `${dot}<span class="step-ttl"><span class="step-n">${t('step_of', { n })}</span><span class="step-name">${t(k)}</span></span><span class="sr">${t('st_' + st)}</span><span class="step-sum">${sum ? `<span>${sum}</span>` : ''}</span>${ic('i-chev', 'chev')}`);
+  });
+}
+
+function scrollToStep(n) {
+  $('step-' + n).scrollIntoView({ block: 'start', behavior: reduced.matches ? 'auto' : 'smooth' });
+  if (narrow.matches) $('nav-' + n).scrollIntoView({ block: 'nearest', inline: 'center' });
+}
+// Accordion: open one step (closing the others) and move focus to its header.
+function goto(n, focus = true) {
+  state.open = new Set([n]);
+  state.cur = n;
+  renderSteps();
+  if (focus) { $('hbtn-' + n).focus({ preventScroll: true }); scrollToStep(n); }
+}
+function toggleStep(n) {
+  if (state.open.has(n)) state.open.delete(n); else { state.open.add(n); state.cur = n; }
+  renderSteps();
+}
+// A step finished OK: collapse it to its summary and open the next one — only if the user is on it.
+function advance(n) {
+  if (!state.open.has(n) || n >= STEPS.length) return;
+  goto(n + 1);
+}
+
+const gateHTML = (items) => `<ul class="gate">${items.map(([ok, label, step]) => `<li class="${ok ? 'ok' : ''}">${ic(ok ? 'i-check' : 'i-circle')}<span>${label}</span>${!ok && step ? `<button type="button" class="link" data-goto="${step}">${t('g_open')}</button>` : ''}</li>`).join('')}</ul>`;
+function cloneGate() {
+  const pf = state.preflight;
+  return [[!!pf, t('g_pf'), 3], [!!pf && !!(pf.compatible ?? pf.osMatch), t('g_compat'), 3], [!!pf?.disk?.ok, t('g_disk'), 3], [state.fpOk && !!pf, t('g_fp'), 3]];
+}
+const cutGate = () => [[state.cloned && !!state.preflight, t('g_cloned'), 5], [state.fpOk && !!state.preflight, t('g_fp'), 3]];
+function cloneSumHTML() {
+  const s = state.scan ? selTotals() : null;
+  return `<dl class="kv"><dt>${t('r_mode')}</dt><dd>${mode() === 'upgrade' ? t('mode_up_short') : t('mode_same_short')}</dd>
+    <dt>${t('sum_folders')}</dt><dd>${s ? t('sc_total', { n: s.n, size: hb(s.bytes) }) : t('sum_scan_default')}${overCap() ? ` <span class="badge bad">${t('b_short')}</span>` : ''} <button type="button" class="link" data-goto="4">${t('g_open')}</button></dd></dl>`;
+}
+
+function renderPill() {
+  const p = $('status');
+  let cls = 'idle', txt = t('status_idle');
+  if (state.busy) { cls = 'run'; txt = t('status_running', { job: esc(jobName(state.job)) }); }
+  else if (state.lastMsg) { cls = state.lastMsg[0]; txt = t(cls === 'ok' ? 'status_done' : 'status_failed', { job: esc(jobName(state.lastMsg[1])) }); }
+  p.className = 'pill ' + cls;
+  setHTML(p, `${cls === 'run' ? '<span class="spin" aria-hidden="true"></span>' : '<span class="dot" aria-hidden="true"></span>'}<span>${txt}</span>`);
+}
+
+function render() {
+  const b = state.busy;
+  for (const [job, id] of Object.entries(JOB_BTN)) $(id).classList.toggle('loading', b && state.job === job);
+  for (const id of ['btnConnect', 'btnPreflight', 'btnScan', 'btnRollback', 'btnClear']) $(id).disabled = b;
+  const cg = cloneGate(), ug = cutGate();
+  $('btnClone').disabled = b || cg.some((g) => !g[0]);
+  $('btnCutover').disabled = b || ug.some((g) => !g[0]);
+  setHTML($('cloneGate'), gateHTML(cg));
+  setHTML($('cutGate'), gateHTML(ug));
+  setHTML($('cloneSum'), cloneSumHTML());
+  const mb = state.connect?.link?.bandwidthMBps;
+  setHTML($('bwHint'), mb != null ? t('bw_measured', { mb: num(mb, 1) }) : '');
+  renderScanTotals();
+  renderSteps();
+  renderPill();
+}
+
+/* ---------- Log console ---------- */
+const PROG = /^\s*([\d,.]+[KMGT]?)\s+(\d+)%\s+(\S+\/s)\s+(\d+:\d{2}:\d{2})/; // rsync --info=progress2
+const LOG = { lines: [], paused: false, lastProg: null };
+function appendLog(line, cls) {
+  const s = String(line ?? ''), log = $('log'), m = PROG.exec(s);
+  if (m && (state.job === 'Clone' || state.job === 'Cutover')) {
+    const raw = m[1];
+    state.progress[state.job] = { bytes: /[KMGT]$/.test(raw) ? raw + 'B' : hb(Number(raw.replace(/,/g, ''))), pct: Math.min(100, Number(m[2])), speed: m[3], eta: m[4] };
+    renderProgress(state.job);
+    renderSteps();
+  }
+  if (!cls) cls = m ? 'prog-l' : /^\s*!/.test(s) || /^(Cảnh báo|Warning)/i.test(s) ? 'warn' : '';
+  const stick = !LOG.paused && log.scrollTop + log.clientHeight >= log.scrollHeight - 24;
+  if (m && LOG.lastProg && LOG.lastProg === log.lastChild) {
+    // Consecutive progress lines overwrite each other, like a terminal.
+    LOG.lastProg.textContent = s + '\n';
+    LOG.lines[LOG.lines.length - 1].s = s;
+  } else {
+    const span = document.createElement('span');
+    if (cls) span.className = cls;
+    span.textContent = s + '\n';
+    log.append(span);
+    LOG.lines.push({ s, cls });
+    LOG.lastProg = m ? span : null;
+    if (LOG.lines.length > 5000) { log.firstChild.remove(); LOG.lines.shift(); }
+    if ((cls === 'warn' || cls === 'bad') && $('conToggle').getAttribute('aria-expanded') === 'false') $('conToggle').classList.add('has-new');
+  }
+  $('logCount').textContent = t('log_lines', { n: LOG.lines.length });
+  if (stick) log.scrollTop = log.scrollHeight;
+}
+
+async function copyText(text, btn) {
+  try { await navigator.clipboard.writeText(text); } catch {
+    const ta = document.createElement('textarea');
+    ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+    document.body.append(ta); ta.select(); document.execCommand('copy'); ta.remove();
+  }
+  const lbl = btn.querySelector('.lbl, [data-i18n]') || btn;
+  lbl.textContent = t('copied');
+  setTimeout(() => { lbl.textContent = t('copy'); }, 1400);
+}
+
+/* ---------- Jobs ---------- */
+async function start(job, url, body) {
+  delete state.errors[job];
+  state.busy = true; state.job = job; state.lastMsg = null;
+  if (job === 'Clone' || job === 'Cutover') state.progress[job] = null;
+  if (job === 'Rollback') state.rollback = false;
+  render(); renderJobView(job);
+  appendLog(`── ${job} ──`, 'sep');
+  if (DEMO) return demoRun(job, body);
+  try {
+    const r = await fetch(url, { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) });
+    if (r.status === 409) { appendLog(t('log_busy'), 'warn'); state.job = null; render(); return; }
+    if (!r.ok) throw new Error((await r.json().catch(() => ({}))).error || `HTTP ${r.status}`);
+  } catch (e) {
+    appendLog(t('log_err') + e.message, 'bad');
+    state.errors[job] = e.message;
+    state.busy = false; state.job = null; state.lastMsg = ['error', job];
+    render(); renderJobView(job);
+  }
+}
+// Client-side guard for jobs that need credentials: show why instead of a server 400.
+function needCreds(job, sides) {
+  const miss = sides.find((s) => !credOk(s));
+  if (!miss) return false;
+  state.errors[job] = t('need_creds', { side: t(miss === 'source' ? 'src_h' : 'dst_h') });
+  render(); renderJobView(job);
+  return true;
+}
+
+function renderJobView(job) {
+  ({ Connect: renderConnect, Preflight: renderReport, Scan: renderScan, Clone: renderClone, Cutover: renderCutover, Rollback: renderDns }[job] || (() => {}))();
+  if (job === 'Clone' || job === 'Cutover') renderProgress(job);
+}
+
+function setScan(r) {
+  state.scan = { ...r, dirs: Array.isArray(r?.dirs) ? r.dirs : [] };
+  state.scanKey = scanKey();
+  state.sel = new Map(state.scan.dirs.map((d) => [d.path, !!d.selected]));
+  state.tierOpen = { must: true, should: true, optional: false, system: false };
+  state.tierMore = {};
+}
+
+function onFinal(ev) {
+  const job = ev.job || state.job;
+  state.busy = false; state.job = null;
+  if (ev.type === 'error') {
+    const msg = ev.result?.message || t('unknown');
+    appendLog(t('log_fail') + msg, 'bad');
+    state.errors[job] = msg;
+    state.lastMsg = ['error', job];
+  } else {
+    appendLog(t('log_done'), 'ok');
+    delete state.errors[job];
+    state.lastMsg = ['ok', job];
+    const r = ev.result;
+    if (job === 'Connect') { state.connect = r; state.passedOpen = false; }
+    else if (job === 'Scan') setScan(r);
+    else if (job === 'Preflight') { state.preflight = r; state.cloned = false; state.fpOk = false; state.replaceIp = false; renderCutover(); }
+    else if (job === 'Clone') {
+      state.cloned = !!r?.ok; state.clone = r;
+      if (r?.ok && state.progress.Clone) state.progress.Clone = { ...state.progress.Clone, pct: 100, eta: '0:00:00' };
+    } else if (job === 'Cutover') {
+      state.cutover = r;
+      if (r?.ok && state.progress.Cutover) state.progress.Cutover = { ...state.progress.Cutover, pct: 100, eta: '0:00:00' };
+      renderDns();
+    } else if (job === 'Rollback') state.rollback = true;
+  }
+  const n = JOB_STEP[job];
+  if (state.lastMsg?.[0] === 'ok' && statusOf(n) === 'error') state.lastMsg = ['error', job];
+  renderJobView(job);
+  render();
+  if (ev.type === 'done' && ['Connect', 'Clone', 'Cutover'].includes(job) && statusOf(n) === 'ok') advance(n);
+}
+
+function onEvent(ev) {
+  if (ev.type === 'log') return appendLog(ev.line);
+  if (ev.type === 'state') {
+    // Sent on every (re)connect: recover a final event lost while disconnected, or a job running since before a reload.
+    const wasBusy = state.busy;
+    if (ev.busy) { state.busy = true; state.job = ev.job; render(); renderJobView(ev.job); }
+    else if (wasBusy && ev.last) onFinal({ type: ev.last.status, job: ev.last.job, result: ev.last.result });
+    else if (wasBusy) { state.busy = false; render(); }
+    return;
+  }
+  onFinal(ev);
+}
+
+/* ---------- Step views ---------- */
+const errBox = (job) => (state.errors[job] ? callout('bad', esc(state.errors[job])) : '');
+
+function renderConnect() {
+  const c = state.connect, run = state.busy && state.job === 'Connect';
+  const ls = (x) => (run ? 'run' : !c ? 'idle' : x?.ok ? 'ok' : 'bad');
+  setHTML($('heroConnect'), hero('hc', { ls: ls(c?.source), lt: ls(c?.target), ts: ls(c?.link) }, cred('source').host, cred('target').host));
+  const el = $('connectOut');
+  if (!c || run) return setHTML(el, errBox('Connect') || (run ? '' : `<p class="sub" style="text-align:center">${t('c_empty')}</p>`));
+  const os = (o) => (!o ? '' : typeof o === 'string' ? esc(o) : `${esc(o.id)} ${esc(o.versionId)}`);
+  const tl = c.tools || {}, L = c.link || {};
+  const lat = L.latencyMs != null ? num(L.latencyMs) + ' ms' : '—', bw = L.bandwidthMBps != null ? num(L.bandwidthMBps, 1) + ' MB/s' : '—';
+  const tool = (name, v) => `<span class="badge ${v ? 'ok' : 'bad'}">${ic(v ? 'i-check' : 'i-x', 'sm')} ${esc(name)}${typeof v === 'string' ? ' ' + esc(v) : ''}</span>`;
+  const side = (s, label) => [!!s?.ok, label, s?.ok ? [esc(s.host), os(s.os)].filter(Boolean).join(' · ') : `<span class="t-bad">${esc(s?.error || t('unknown'))}</span>`, s?.fingerprint ? `<code>${esc(s.fingerprint)}</code>` : ''];
+  const root = (s, who) => [!!s?.root, `${t('c_root')} · ${who}`, s?.root ? (s.root === true ? t('c_root_ok') : esc(s.root)) : t('c_root_bad')];
+  const rows = [
+    side(c.source, t('c_ls')),
+    side(c.target, t('c_lt')),
+    [!!L.ok, t('c_ts'), L.ok ? `${t('c_latency')} ${lat} · ${t('c_bw')} ${bw}` : `<span class="t-bad">${esc(L.error || t('unknown'))}</span>`],
+    root(c.source, t('hero_src')),
+    root(c.target, t('hero_dst')),
+    [!!tl.source?.rsync, `${t('c_tools')} · ${t('hero_src')}`, `<span class="chips">${tool('rsync', tl.source?.rsync)}</span>`],
+    [!!(tl.target?.rsync && tl.target?.ssh && tl.target?.sshKeygen), `${t('c_tools')} · ${t('hero_dst')}`, `<span class="chips">${tool('rsync', tl.target?.rsync)} ${tool('ssh', tl.target?.ssh)} ${tool('ssh-keygen', tl.target?.sshKeygen)}</span>`],
+  ];
+  const row = ([ok, title, detail, meta = '']) => `<li class="chk ${ok ? 'ok' : 'error'}"><span class="chk-ic">${ic(ok ? 'i-check' : 'i-x')}</span><div class="chk-b"><b>${title}</b><div class="sub">${detail}</div></div>${meta ? `<div class="chk-m">${meta}</div>` : ''}</li>`;
+  const pass = rows.filter((r) => r[0]), fail = rows.filter((r) => !r[0]), open = state.passedOpen;
+  setHTML(el, `${callout(c.ok ? 'ok' : 'bad', c.ok ? t('c_ok_all') : t('c_bad'))}
+    <div class="stats"><div class="stat"><span>${t('c_latency')}</span><b>${lat}</b></div><div class="stat"><span>${t('c_bw')}</span><b>${bw}</b></div></div>
+    ${fail.length ? `<ul class="checks">${fail.map(row).join('')}</ul>` : ''}
+    ${pass.length ? `<div class="passed"><button type="button" class="disc" data-passed aria-expanded="${open}" aria-controls="passedList">${ic('i-check')}<span>${fail.length ? t('c_passed_some', { n: pass.length }) : t('c_passed', { n: pass.length })}</span>${ic('i-chev', 'chev')}</button><ul class="checks" id="passedList"${open ? '' : ' hidden'}>${pass.map(row).join('')}</ul></div>` : ''}
+    ${c.hints?.length ? `<div class="sec"><h3>${t('c_hints')}</h3>${c.hints.map((h) => callout('info', esc(h))).join('')}</div>` : ''}`);
+}
+
+function renderReport() {
+  const p = state.preflight, el = $('report');
+  if (!p) return setHTML(el, errBox('Preflight') || emptyArt('i-clipboard', t('pf_empty')));
+  const os = (o) => (o ? `${esc(o.id)} ${esc(o.versionId)}` : '?');
+  const list = (a) => (a?.length ? a.map((x) => `<code>${esc(x)}</code>`).join(' ') : `<span class="sub">${t('none')}</span>`);
+  const containers = p.docker?.containers || [], procs = p.manualProcs || [], hits = p.ipHits || [];
+  const up = p.mode === 'upgrade', ok = p.compatible ?? p.osMatch;
+  const used = p.disk?.sourceUsedBytes, free = p.disk?.targetFreeBytes;
+  const pct = free > 0 ? Math.min(100, (used / free) * 100) : 100;
+  setHTML(el, `${errBox('Preflight')}
+    ${(p.warnings || []).map((w) => callout('warn', esc(w))).join('')}
+    <div class="tiles sec">
+      <div class="tile"><div class="tile-h">${ic('i-server', 'sm')} ${t('r_os')} ${badge(ok, up ? t('b_upgradable') : t('b_match'), t('b_blocked'))}</div>
+        <div class="tile-v">${os(p.os?.source)} <span class="sub">→</span> ${os(p.os?.target)}</div><div class="sub">${esc(p.arch?.source)} → ${esc(p.arch?.target)}</div></div>
+      <div class="tile"><div class="tile-h">${ic('i-zap', 'sm')} ${t('r_mode')}</div><div class="tile-v">${up ? t('mode_up_short') : t('mode_same_short')}</div>${p.reason ? `<div class="sub${ok ? '' : ' t-bad'}">${esc(p.reason)}</div>` : ''}</div>
+      <div class="tile"><div class="tile-h">${ic('i-disk', 'sm')} ${t('r_disk')} ${badge(p.disk?.ok, t('b_enough'), t('b_short'))}</div>
+        <div class="tile-v">${hb(used)} <span class="sub">/ ${hb(free)}</span></div><div class="meter${p.disk?.ok ? '' : ' over'}"><i style="width:${pct.toFixed(1)}%"></i></div>
+        <div class="sub" style="margin-top:6px">${t('r_disk_v', { used: hb(used), free: hb(free) })}</div></div>
+      <div class="tile"><div class="tile-h">${ic('i-box', 'sm')} Docker</div><div class="tile-v">${p.docker?.installed ? t('docker_yes', { n: containers.length }) : t('docker_no')}</div></div>
+    </div>
+    <dl class="kv sec">
+      <dt>${t('r_mounts')}</dt><dd>${p.mounts?.length ? `<span class="t-warn">${t('r_mounts_warn')}</span> ${list(p.mounts)}` : list([])}</dd>
+      <dt>PM2 users</dt><dd>${list(p.pm2Users)}</dd>
+      <dt>${t('r_db')}</dt><dd>${list(p.dbServices)}</dd>
+      <dt>${t('r_ports')}</dt><dd>${list(p.ports)}</dd>
+      <dt>${t('r_domains')}</dt><dd>${list(p.domains)}</dd>
+      <dt>${t('r_ip_h')}</dt><dd>${hits.length ? `${list(hits)}<div class="sub">${t('ip_hint')}</div>` : list([])}</dd>
+    </dl>
+    ${up ? `<div class="sec"><h3>${t('r_install_h')}</h3><dl class="kv">
+      <dt>Stack</dt><dd>${list(p.install?.stack)}</dd>
+      <dt>${t('r_manual')}</dt><dd>${p.install?.manual?.length ? `<details><summary>${t('n_pkgs', { n: p.install.manual.length })}</summary>${list(p.install.manual)}</details>` : list([])}</dd>
+      <dt>${t('r_dbdump')}</dt><dd>${list(p.dbEngines)}</dd>
+      <dt>${t('r_datapaths')}</dt><dd>${list(p.dataPaths)}</dd></dl></div>` : ''}
+    ${containers.length ? `<div class="sec"><h3>Docker containers</h3><div class="tw"><table><tr><th>${t('th_name')}</th><th>Restart policy</th></tr>${containers.map((x) => `<tr><td class="mono">${esc(x.name)}</td><td>${esc(x.restart || '—')}${!x.restart || x.restart === 'no' ? ` <span class="t-warn">${t('restart_manual')}</span>` : ''}</td></tr>`).join('')}</table></div></div>` : ''}
+    ${procs.length ? `<div class="sec"><h3>${t('r_procs_h')}</h3><div class="tw"><table><tr><th>PID</th><th>User</th><th>${t('th_cwd')}</th><th>${t('th_cmd')}</th></tr>${procs.map((x) => `<tr><td>${esc(x.pid)}</td><td>${esc(x.user)}</td><td class="mono">${esc(x.cwd)}</td><td class="mono">${esc(x.cmd)}</td></tr>`).join('')}</table></div></div>` : ''}
+    <div class="card fp sec">
+      <div class="card-h">${ic('i-shield')}<h3 style="margin:0">${t('r_fp_h')}</h3></div>
+      <dl class="kv"><dt>${t('r_src')}</dt><dd class="mono">${esc(p.fingerprints?.source)}</dd><dt>${t('r_dst')}</dt><dd class="mono">${esc(p.fingerprints?.target)}</dd></dl>
+      <label class="check"><input type="checkbox" id="fpOk"${state.fpOk ? ' checked' : ''}> <span>${t('fp_ok')}</span></label>
+    </div>`);
+}
+
+const TIERS = ['must', 'should', 'optional', 'system'];
+const TIER_IC = { must: 'i-lock', should: 'i-check', optional: 'i-folder', system: 'i-box' };
+const TIER_LIMIT = 8;
+function dirRow([d, i]) {
+  const dis = d.locked || d.tier === 'system', on = isSel(d);
+  const size = d.net ? `<span class="badge">${ic('i-net', 'sm')} ${t('sc_net')}</span>` : d.bytes == null ? `<span class="badge warn">${t('sc_timeout')}</span>` : hb(d.bytes);
+  const mount = d.mount && d.mount !== '/' && !d.net ? `<span class="badge">${ic('i-disk', 'sm')} ${typeof d.mount === 'string' ? esc(d.mount) : 'mount'}</span>` : '';
+  return `<li class="dir${d.tier === 'system' ? ' muted' : ''}${on ? '' : ' off'}"><label><input type="checkbox" data-i="${i}"${on ? ' checked' : ''}${dis ? ' disabled' : ''}><span class="dir-main"><span class="dir-path">${esc(d.path)}</span>${d.locked ? ic('i-lock', 'sm') : ''}${mount}${d.reason ? `<span class="dir-reason">${esc(d.reason)}</span>` : ''}</span><span class="dir-size">${size}</span></label></li>`;
+}
+function renderScan() {
+  const s = state.scan, out = $('scanOut');
+  $('scanTools').hidden = !s;
+  if (!s) { $('scanNoMatch').hidden = true; return setHTML(out, errBox('Scan') || emptyArt('i-folder', t('sc_empty'))); }
+  const q = $('scanQ').value.trim().toLowerCase();
+  let any = false;
+  const groups = TIERS.map((tier) => {
+    const rows = s.dirs.map((d, i) => [d, i]).filter(([d]) => d.tier === tier);
+    const hits = q ? rows.filter(([d]) => `${d.path} ${d.reason || ''}`.toLowerCase().includes(q)) : rows;
+    if (!hits.length) return '';
+    any = true;
+    const open = !!q || !!state.tierOpen[tier]; // search auto-expands groups with matches
+    const shown = q || state.tierMore[tier] || hits.length <= TIER_LIMIT ? hits : hits.slice(0, TIER_LIMIT);
+    const selectable = rows.some(([d]) => !d.locked && tier !== 'system');
+    const more = hits.length > shown.length ? t('show_more', { n: hits.length - shown.length }) : !q && state.tierMore[tier] && hits.length > TIER_LIMIT ? t('show_less') : '';
+    return `<section class="tier tier-${tier}" data-tier="${tier}">
+      <div class="tier-h">
+        <h3 style="flex:1;min-width:0;margin:0"><button type="button" class="disc" data-tier-toggle="${tier}" aria-expanded="${open}" aria-controls="tl-${tier}"><span class="tier-ic">${ic(TIER_IC[tier])}</span><span style="flex:1;min-width:0"><span style="display:block">${t('tier_' + tier)}</span><span class="sub" style="font-weight:500" data-meta="${tier}"></span></span>${ic('i-chev', 'chev')}</button></h3>
+        ${selectable && open ? `<label class="selall"><input type="checkbox" data-all="${tier}"> ${t('sel_all')}</label>` : ''}
+      </div>
+      <div id="tl-${tier}"${open ? '' : ' hidden'}><p class="sub" style="margin:0;padding:10px 16px 0">${t('tier_' + tier + '_d')}</p><ul class="dirs">${shown.map(dirRow).join('')}</ul>${more ? `<button type="button" class="more" data-more="${tier}">${more}</button>` : ''}</div>
+    </section>`;
+  }).join('');
+  const notes = (s.warnings || []).map((w) => callout('warn', esc(w))).join('')
+    + (s.symlinks?.length ? callout('info', `<b>${t('sc_symlinks')}</b><br>${s.symlinks.map((l) => `<code>${esc(l.link)}</code> → <code>${esc(l.target)}</code>`).join('<br>')}`) : '');
+  setHTML(out, notes + groups);
+  $('scanNoMatch').hidden = any;
+  renderScanTotals();
+}
+function renderScanTotals() {
+  const s = state.scan;
+  if (!s) return;
+  const { n, bytes, unknown } = selTotals(), free = freeBytes(), over = overCap();
+  setHTML($('scanTotal'), `<div class="tot-top"><b>${t('sc_total', { n, size: hb(bytes) })}</b>${unknown ? `<span class="sub">${t('sc_unknown', { n: unknown })}</span>` : ''}<span class="sub tot-free">${free != null ? t('sc_free', { free: hb(free) }) : t('sc_no_pf')}</span></div>
+    ${free != null ? `<div class="meter${over ? ' over' : ''}"><i style="width:${Math.min(100, free > 0 ? (bytes / free) * 100 : 100).toFixed(1)}%"></i></div>` : ''}
+    ${over ? `<p class="t-bad small" style="margin:8px 0 0">${ic('i-alert', 'sm')} ${t('sc_over')}</p>` : ''}`);
+  for (const tier of TIERS) {
+    const meta = $('scanOut').querySelector(`[data-meta="${tier}"]`);
+    if (!meta) continue;
+    const rows = s.dirs.filter((d) => d.tier === tier), sel = rows.filter(isSel);
+    meta.textContent = t('tier_meta', { n: rows.length, size: hb(rows.reduce((a, d) => a + (Number(d.bytes) || 0), 0)), sel: sel.length });
+    const all = $('scanOut').querySelector(`[data-all="${tier}"]`);
+    if (all) {
+      const free2 = rows.filter((d) => !d.locked && tier !== 'system'), on = free2.filter(isSel).length;
+      all.checked = on === free2.length;
+      all.indeterminate = on > 0 && on < free2.length;
+    }
+  }
+}
+
+const progHTML = (job) => `<div class="prog" id="pg-${job}" hidden><div class="prog-top"><span class="prog-pct"></span><span class="sub">${ic('i-zap', 'sm')} rsync --info=progress2</span></div>
+  <div class="track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" data-i18n-aria="p_label"><div class="fill"></div></div>
+  <dl class="prog-stats"><div><dt data-i18n="p_done"></dt><dd data-k="bytes"></dd></div><div><dt data-i18n="p_speed"></dt><dd data-k="speed"></dd></div><div><dt data-i18n="p_eta"></dt><dd data-k="eta"></dd></div></dl></div>`;
+function renderProgress(job) {
+  const el = $('pg-' + job), p = state.progress[job], run = state.busy && state.job === job;
+  el.hidden = !p && !run;
+  el.classList.toggle('indet', run && !p);
+  el.classList.toggle('live', run);
+  const pct = p?.pct ?? 0;
+  el.querySelector('.fill').style.width = pct + '%';
+  el.querySelector('.track').setAttribute('aria-valuenow', String(pct));
+  el.querySelector('.prog-pct').textContent = p ? pct + '%' : t('p_wait');
+  for (const k of ['bytes', 'speed', 'eta']) el.querySelector(`[data-k="${k}"]`).textContent = p?.[k] ?? '—';
+}
+
+const resultCard = (kind, title, body, actions = '') => `<div class="result ${kind}">${illus(kind === 'ok' ? 'ok' : 'bad')}<div><h3>${title}</h3><div class="sub">${body}</div>${actions ? `<div class="actions">${actions}</div>` : ''}</div></div>`;
+const verifyDetails = (v) => (v ? `<details class="sec"><summary>${t('verify_raw')}</summary><pre class="code">${esc(JSON.stringify(v, null, 2))}</pre></details>` : '');
+const pkgFailed = (failed) => (failed.length ? callout('warn', t('pkg_failed', { n: failed.length }) + failed.map((x) => `<code>${esc(typeof x === 'string' ? x : JSON.stringify(x))}</code>`).join(', ')) : '');
+const goBtn = (n, icon, key) => `<button type="button" class="btn sm ghost" data-goto="${n}">${ic(icon)} ${t(key)}</button>`;
+
+function renderClone() {
+  const r = state.clone, el = $('cloneResult');
+  if (state.errors.Clone) return setHTML(el, resultCard('bad', t('clone_bad'), esc(state.errors.Clone)));
+  if (!r) return setHTML(el, '');
+  setHTML(el, resultCard(r.ok ? 'ok' : 'warn', r.ok ? t('clone_ok') : t('clone_bad'), t('clone_next'), r.ok ? goBtn(6, 'i-arrow', 's6') : '') + verifyDetails(r.verify) + pkgFailed(r.install?.failed || []));
+}
+
+function renderCutover() {
+  const p = state.preflight, hits = p?.ipHits || [];
+  setHTML($('cutOpts'), hits.length
+    ? `<div class="mono small">${hits.map(esc).join('<br>')}</div><label class="check"><input type="checkbox" id="replaceIp"${state.replaceIp ? ' checked' : ''}> <span>${t('replace_ip')}</span></label>`
+    : `<p class="sub" style="margin:0">${p ? t('ip_none') : t('ip_need_pf')}</p>`);
+  const r = state.cutover, el = $('cutResult');
+  if (state.errors.Cutover) return setHTML(el, resultCard('bad', t('cut_bad'), esc(state.errors.Cutover), goBtn(7, 'i-undo', 'go_rb')));
+  if (!r) return setHTML(el, '');
+  const h = r.verify?.http;
+  const bad = h?.mismatches?.length ? t('http_bad', { list: h.mismatches.map((m) => `${esc(m.domain)} (${esc(m.scheme)}) ${esc(m.source)} ≠ ${esc(m.target)}`).join(', ') }) : '';
+  const httpInfo = !h ? '' : h.skipped ? ` ${t('http_skip', { why: esc(h.skipped) })}` : bad ? '' : ` ${t('http_ok', { n: esc(h.checked) })}`;
+  const missing = (r.verify?.portsMissing?.length ? t('ports_missing', { list: r.verify.portsMissing.map(esc).join(', ') }) : '') + bad;
+  const http = !h || h.skipped ? '' : `<div class="sec"><h3>${t('http_h')}</h3>
+    <div class="stats"><div class="stat"><span>${t('http_checked')}</span><b>${esc(h.checked)}</b></div><div class="stat"><span>${t('http_mism')}</span><b class="${h.mismatches?.length ? 't-bad' : 't-ok'}">${h.mismatches?.length || 0}</b></div></div>
+    ${h.mismatches?.length ? `<div class="tw sec"><table><tr><th>${t('th_domain')}</th><th>${t('th_scheme')}</th><th>${t('th_old')}</th><th>${t('th_new')}</th></tr>${h.mismatches.map((m) => `<tr><td class="mono">${esc(m.domain)}</td><td>${esc(m.scheme)}</td><td><span class="badge ok">${esc(m.source)}</span></td><td><span class="badge bad">${esc(m.target)}</span></td></tr>`).join('')}</table></div>` : ''}</div>`;
+  setHTML(el, (r.ok
+    ? resultCard('ok', t('cut_ok'), t('cut_dns', { host: esc(cred('target').host) }) + httpInfo, goBtn(7, 'i-globe', 'go_dns'))
+    : resultCard('bad', t('cut_bad'), t('cut_bad_body', { missing }) + httpInfo, goBtn(7, 'i-undo', 'go_rb')))
+    + http + verifyDetails(r.verify) + pkgFailed(r.install?.failed || []) + callout('warn', t('cred_note')));
+}
+
+function renderDns() {
+  const host = cred('target').host, doms = state.preflight?.domains || [];
+  setHTML($('dnsOut'), state.cutover?.ok
+    ? `<div style="display:flex;gap:16px;align-items:center">${illus('ok')}<div><p style="margin:0">${t('cut_dns', { host: esc(host) })}</p><p class="sub" style="margin:6px 0 0">${t('dns_how')}</p></div></div>
+      <div class="ipbox"><span class="sub">${t('dns_ip')}</span><code>${esc(host)}</code><button type="button" class="btn sm ghost" data-copy="${esc(host)}">${ic('i-copy')} <span class="lbl">${t('copy')}</span></button></div>
+      ${doms.length ? `<p class="sub" style="margin:14px 0 6px">${t('dns_domains')}</p><div class="chips">${doms.map((d) => `<code>${esc(d)}</code>`).join(' ')}</div>` : ''}
+      ${callout('warn', t('cred_note'))}`
+    : emptyArt('i-globe', t('dns_wait')));
+  setHTML($('rbOut'), state.errors.Rollback ? callout('bad', esc(state.errors.Rollback)) : state.rollback ? callout('ok', t('rb_done')) : '');
+}
+
+function renderAllViews() {
+  renderConnect(); renderReport(); renderScan(); renderClone(); renderCutover(); renderDns();
+  renderProgress('Clone'); renderProgress('Cutover');
+}
+
+/* ---------- Illustrations (inline SVG) ---------- */
+// Two servers with a data-flow link plus "your computer" driving both over SSH. st: ls/lt/ts → idle|run|ok|bad.
+function hero(p, st = {}, sh = '', th = '') {
+  const link = (k, d, mx, my) => `<g class="lnk ${st[k] || 'idle'}"><path class="lb-base" d="${d}"/><path class="lb-flow" d="${d}"/><g class="lb-mk" transform="translate(${mx} ${my})"><circle r="9"/><path class="mk-ok" d="M-4 0l3 3 5-6"/><path class="mk-bad" d="M-3.5-3.5l7 7M3.5-3.5l-7 7"/></g></g>`;
+  const rack = (x, y, cls) => `<g transform="translate(${x} ${y})"><rect class="rk ${cls}" width="100" height="100" rx="16"${cls === 'rk-new' ? ` stroke="url(#${p}g)"` : ''}/>${[14, 41, 68].map((v, i) => `<rect class="rk-slot" x="12" y="${v}" width="76" height="18" rx="6"/><circle class="led" style="animation-delay:${i * 0.45}s" cx="24" cy="${v + 9}" r="3"/><circle class="led2" cx="34" cy="${v + 9}" r="3"/><path class="rk-ln" d="M50 ${v + 9}h26"/>`).join('')}</g>`;
+  const label = (x, y, txt, cls = 'h-l') => (txt ? `<text class="${cls}" x="${x}" y="${y}" text-anchor="middle">${esc(txt)}</text>` : '');
+  return `<svg class="hero" viewBox="0 0 520 262" role="img" aria-label="${esc(t('hero_alt'))}">
+  <defs><linearGradient id="${p}g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#8b5cf6"/><stop offset="1" stop-color="#ec4899"/></linearGradient>
+  <radialGradient id="${p}r"><stop offset="0" stop-color="#8b5cf6" stop-opacity=".26"/><stop offset="1" stop-color="#8b5cf6" stop-opacity="0"/></radialGradient></defs>
+  <ellipse cx="260" cy="120" rx="250" ry="130" fill="url(#${p}r)"/>
+  ${link('ts', 'M150 78C220 18 300 18 370 78', 260, 33)}${link('ls', 'M222 200Q170 192 150 132', 178, 179)}${link('lt', 'M298 200Q350 192 370 132', 342, 179)}
+  ${rack(50, 30, 'rk-old')}${rack(370, 30, 'rk-new')}
+  <g transform="translate(220 182)"><rect class="lap" width="80" height="52" rx="8"/><rect class="scr" x="7" y="7" width="66" height="38" rx="4"/><path class="prompt" d="M17 19l7 6-7 6M29 33h14"/><path class="lap" d="M-12 56h104l-7 8H-5z"/></g>
+  ${label(100, 152, t('hero_src'))}${label(100, 168, sh, 'h-s')}${label(420, 152, t('hero_dst'))}${label(420, 168, th, 'h-s')}${label(260, 258, t('c_local'))}
+  </svg>`;
+}
+let uid = 0;
+// Success (check + sparkles) or failure (warning badge) medallion.
+function illus(kind) {
+  const id = 'il' + ++uid, ok = kind === 'ok';
+  const [a, b] = ok ? ['#22c55e', '#8b5cf6'] : ['#f43f5e', '#f97316'];
+  const spk = (x, y, s) => `<path class="spk" fill="${b}" d="M${x} ${y - s}l${s * 0.3} ${s * 0.7} ${s * 0.7} ${s * 0.3}-${s * 0.7} ${s * 0.3}-${s * 0.3} ${s * 0.7}-${s * 0.3}-${s * 0.7}-${s * 0.7}-${s * 0.3} ${s * 0.7}-${s * 0.3}z"/>`;
+  return `<svg class="illus" viewBox="0 0 120 120" aria-hidden="true"><defs><linearGradient id="${id}" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="${a}"/><stop offset="1" stop-color="${b}"/></linearGradient></defs>
+    <circle cx="60" cy="60" r="52" fill="url(#${id})" opacity=".12"/><circle class="orbit" cx="60" cy="60" r="40" fill="none" stroke="url(#${id})" stroke-opacity=".45" stroke-dasharray="3 7"/>
+    <circle cx="60" cy="60" r="28" fill="url(#${id})"/>
+    ${ok ? `<path class="draw" pathLength="1" d="M47 61l9 9 17-18" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round" stroke-linejoin="round"/>${spk(20, 28, 7)}${spk(98, 26, 5)}${spk(100, 92, 6)}`
+      : `<path d="M60 46v16M60 73v.5" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/><path d="M18 88l8 8M26 88l-8 8M96 22l6 6M102 22l-6 6" stroke="${a}" stroke-width="2.5" stroke-linecap="round" opacity=".7"/>`}
+  </svg>`;
+}
+// Empty state: icon tile in dashed orbit with floating dots.
+const emptyArt = (icon, text) => `<div class="empty"><svg class="empty-art" viewBox="0 0 160 120" aria-hidden="true">
+  <circle class="ea-ring" cx="80" cy="60" r="54"/><circle class="ea-ring2" cx="80" cy="60" r="38"/>
+  <circle class="ea-dot" cx="22" cy="30" r="3"/><circle class="ea-dot" cx="140" cy="42" r="2.5"/><circle class="ea-dot" cx="130" cy="98" r="3.5"/><circle class="ea-dot" cx="34" cy="94" r="2"/>
+  <rect class="ea-tile" x="56" y="36" width="48" height="48" rx="14"/><svg class="ic ea-ic" x="68" y="48" width="24" height="24"><use href="#${icon}"/></svg>
+  </svg><p>${text}</p></div>`;
+
+/* ---------- Language & theme ---------- */
+function setLang(l, save) {
+  lang = l;
+  if (save) try { localStorage.setItem('lang', l); } catch {}
+  document.documentElement.lang = l;
+  document.querySelectorAll('[data-i18n]').forEach((el) => { el.textContent = t(el.dataset.i18n); });
+  document.querySelectorAll('[data-i18n-aria]').forEach((el) => el.setAttribute('aria-label', t(el.dataset.i18nAria)));
+  document.querySelectorAll('[data-i18n-ph]').forEach((el) => el.setAttribute('placeholder', t(el.dataset.i18nPh)));
+  document.querySelectorAll('[data-i18n-tip]').forEach((el) => el.setAttribute('title', t(el.dataset.i18nTip)));
+  document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === l)));
+  $('log').dataset.empty = t('log_empty');
+  $('logCount').textContent = t('log_lines', { n: LOG.lines.length });
+  applyTheme();
+  renderAllViews();
+  render();
+}
+function applyTheme(next) {
+  const root = document.documentElement;
+  if (next) { root.dataset.theme = next; try { localStorage.setItem('theme', next); } catch {} }
+  const dark = root.dataset.theme !== 'light';
+  $('themeBtn').innerHTML = ic(dark ? 'i-sun' : 'i-moon');
+  $('themeBtn').setAttribute('aria-label', t(dark ? 'theme_light' : 'theme_dark'));
+  $('themeBtn').title = t(dark ? 'theme_light' : 'theme_dark');
+}
+
+/* ---------- Wiring ---------- */
+document.querySelectorAll('.step').forEach((sec) => {
+  const n = sec.dataset.step, body = $('body-' + n);
+  sec.insertAdjacentHTML('afterbegin', `<h2 class="step-h"><button type="button" class="step-btn" id="hbtn-${n}" data-toggle="${n}" aria-controls="body-${n}"></button></h2>`);
+  body.setAttribute('role', 'region');
+  body.setAttribute('aria-labelledby', 'hbtn-' + n);
+});
+$('stepNav').innerHTML = STEPS.map((k, i) => `<li id="nav-${i + 1}"><button type="button" data-goto="${i + 1}"></button></li>`).join('');
+$('progClone').innerHTML = progHTML('Clone');
+$('progCutover').innerHTML = progHTML('Cutover');
+
+const show = local || DEMO;
+$('workflow').hidden = !show;
+$('navWrap').hidden = !show;
+$('console').hidden = !show;
+$('launchHelp').hidden = show;
+$('demoBadge').hidden = !DEMO;
+
+document.addEventListener('click', (e) => {
+  const el = e.target.closest('[data-goto],[data-toggle],[data-next],[data-copy],[data-passed],[data-tier-toggle],[data-more],[data-pw],[data-lang],[data-filter]');
+  if (!el) return;
+  const d = el.dataset;
+  if (d.goto) goto(Number(d.goto));
+  else if (d.toggle) toggleStep(Number(d.toggle));
+  else if (d.next) goto(Number(d.next) + 1);
+  else if (d.copy != null) copyText(d.copy, el);
+  else if ('passed' in d) {
+    state.passedOpen = !state.passedOpen;
+    el.setAttribute('aria-expanded', String(state.passedOpen));
+    $('passedList').hidden = !state.passedOpen;
+  } else if (d.tierToggle || d.more) {
+    const tier = d.tierToggle || d.more;
+    if (d.tierToggle) state.tierOpen[tier] = !state.tierOpen[tier]; else state.tierMore[tier] = !state.tierMore[tier];
+    renderScan();
+    ($('scanOut').querySelector(d.tierToggle ? `[data-tier-toggle="${tier}"]` : `[data-more="${tier}"]`) || $('scanOut').querySelector(`[data-tier-toggle="${tier}"]`))?.focus();
+  } else if (d.pw) {
+    const inp = $(d.pw), on = inp.type === 'password';
+    inp.type = on ? 'text' : 'password';
+    el.setAttribute('aria-pressed', String(on));
+  } else if (d.lang) setLang(d.lang, true);
+  else if (d.filter) {
+    document.querySelectorAll('[data-filter]').forEach((b) => b.setAttribute('aria-pressed', String(b === el)));
+    $('log').classList.toggle('f-warn', d.filter === 'warn');
+  }
+});
+
+document.addEventListener('change', (e) => {
+  if (e.target.id === 'fpOk') {
+    state.fpOk = e.target.checked;
+    render();
+    if (state.fpOk && statusOf(3) === 'ok') advance(3);
+  } else if (e.target.id === 'replaceIp') state.replaceIp = e.target.checked;
+});
+
+$('scanOut').addEventListener('change', (e) => {
+  const el = e.target, s = state.scan;
+  if (!s) return;
+  if (el.dataset.i != null) {
+    state.sel.set(s.dirs[Number(el.dataset.i)].path, el.checked);
+    el.closest('.dir').classList.toggle('off', !el.checked);
+    render();
+  } else if (el.dataset.all) {
+    const tier = el.dataset.all;
+    for (const d of s.dirs) if (d.tier === tier && !d.locked && tier !== 'system') state.sel.set(d.path, el.checked);
+    renderScan();
+    $('scanOut').querySelector(`[data-all="${tier}"]`)?.focus();
+    render();
+  }
+});
+$('scanQ').addEventListener('input', renderScan);
+
+// Credentials or mode changed → preflight / connect results no longer apply; the scan only if source or mode changed.
+const invalidate = () => {
+  if (state.busy) return;
+  if (state.preflight) { state.preflight = null; state.cloned = false; state.fpOk = false; renderReport(); renderCutover(); }
+  if (state.connect) { state.connect = null; renderConnect(); }
+  if (state.scan && state.scanKey !== scanKey()) { state.scan = null; state.sel = new Map(); renderScan(); }
+  render();
+};
+$('btnClear').onclick = () => {
+  $('form').querySelectorAll('[name="password"], [name="privateKey"]').forEach((input) => { input.value = ''; });
+  invalidate();
+};
+$('form').addEventListener('submit', (e) => e.preventDefault());
+$('form').addEventListener('input', invalidate);
+$('modeBox').addEventListener('input', () => { $('extraBox').hidden = mode() !== 'upgrade'; invalidate(); });
+$('extraBox').hidden = mode() !== 'upgrade'; // radio state may be restored by the browser on reload
+$('bwBox').addEventListener('input', () => { $('bwManual').hidden = bwChoice() !== 'manual'; });
+$('bwManual').hidden = bwChoice() !== 'manual';
+$('themeBtn').onclick = () => applyTheme(document.documentElement.dataset.theme === 'light' ? 'dark' : 'light');
+
+$('btnConnect').onclick = () => {
+  if (needCreds('Connect', ['source', 'target'])) return;
+  start('Connect', '/api/connect-check', { source: cred('source'), target: cred('target'), ...confirmedFps() });
+};
+$('btnPreflight').onclick = () => {
+  if (needCreds('Preflight', ['source', 'target'])) return;
+  start('Preflight', '/api/preflight', { source: cred('source'), target: cred('target'), ...opts(), ...pathsSel() });
+};
+$('btnScan').onclick = () => {
+  if (needCreds('Scan', ['source'])) return;
+  start('Scan', '/api/scan', { source: cred('source'), mode: mode(), ...(state.fpOk && fps()?.source && { expectedFingerprints: { source: fps().source } }) });
+};
+$('btnClone').onclick = () => start('Clone', '/api/sync', { source: cred('source'), target: cred('target'), phase: 'initial', expectedFingerprints: fps(), bwlimit: bwlimit(), ...opts(), ...pathsSel() });
+$('btnCutover').onclick = () => {
+  if (!confirm(t('confirm_cut'))) return;
+  start('Cutover', '/api/sync', { source: cred('source'), target: cred('target'), phase: 'final', replaceIp: state.replaceIp && !!state.preflight?.ipHits?.length, expectedFingerprints: fps(), ...opts(), ...pathsSel() });
+};
+$('btnRollback').onclick = () => {
+  if (!confirm(t('confirm_rb'))) return;
+  start('Rollback', '/api/rollback', { source: cred('source'), ...(fps()?.source && { expectedFingerprints: { source: fps().source } }) });
+};
+
+$('conToggle').onclick = () => {
+  const open = $('conToggle').getAttribute('aria-expanded') !== 'true';
+  $('conToggle').setAttribute('aria-expanded', String(open));
+  $('conBody').hidden = !open;
+  if (open) { $('conToggle').classList.remove('has-new'); $('log').scrollTop = $('log').scrollHeight; }
+};
+$('conPause').onclick = () => {
+  LOG.paused = !LOG.paused;
+  $('conPause').setAttribute('aria-pressed', String(LOG.paused));
+  if (!LOG.paused) $('log').scrollTop = $('log').scrollHeight;
+};
+$('conCopy').onclick = () => {
+  const warnOnly = $('log').classList.contains('f-warn');
+  copyText(LOG.lines.filter((l) => !warnOnly || ['warn', 'bad', 'sep'].includes(l.cls)).map((l) => l.s).join('\n'), $('conCopy'));
+};
+if (narrow.matches) { $('conToggle').setAttribute('aria-expanded', 'false'); $('conBody').hidden = true; }
+
+if (local && !DEMO) {
+  const es = new EventSource('/api/events');
+  es.onmessage = (e) => onEvent(JSON.parse(e.data));
+  es.onerror = () => appendLog(t('log_sse'), 'warn');
+}
+
+/* ---------- Demo mode (?demo=1): no network, scripted SSE events ---------- */
+const demo = { cutRuns: 0 };
+const L2 = (vi, en) => (lang === 'vi' ? vi : en);
+const GiB = 1024 ** 3, MiB = 1024 ** 2;
+const dfp = (s) => 'SHA256:' + s.repeat(5).slice(0, 43);
+const hms = (s) => `${Math.floor(s / 3600)}:${String(Math.floor(s / 60) % 60).padStart(2, '0')}:${String(Math.round(s) % 60).padStart(2, '0')}`;
+function demoScan(up) {
+  const d = (path, bytes, tier, reason, x = {}) => ({ path, bytes, mount: '/', tier, reason, locked: tier === 'must', selected: tier === 'must' || tier === 'should', ...x });
+  return {
+    mode: up ? 'upgrade' : 'same', usedBytes: 40.1 * GiB,
+    dirs: [
+      d('/etc', 24 * MiB, 'must', L2('Cấu hình hệ thống và dịch vụ', 'System and service configuration')),
+      d('/home', 1.2 * GiB, 'must', L2('Thư mục người dùng', 'User home directories')),
+      d('/root', 85 * MiB, 'must', L2('Home của root, SSH key', 'Root home, SSH keys')),
+      d('/var/www', 3.4 * GiB, 'must', L2('Website (nginx server_name)', 'Websites (nginx server_name)')),
+      d('/var/lib/mysql', 6.1 * GiB, 'must', up ? L2('Dump/restore khi nâng cấp', 'Dumped/restored during upgrade') : L2('Dữ liệu MySQL', 'MySQL data')),
+      d('/var/lib/docker', 14.2 * GiB, 'must', L2('Image và volume của 3 container', 'Images and volumes of 3 containers')),
+      d('/srv', 2.3 * GiB, 'should', L2('Mã nguồn app (pm2: deploy)', 'App source (pm2: deploy)')),
+      d('/opt', 640 * MiB, 'should', L2('Phần mềm cài tay', 'Manually installed software')),
+      d('/mnt/uploads', 12 * GiB, 'should', L2('Ổ riêng /dev/sdb1 — file upload của web', 'Separate disk /dev/sdb1 — web uploads'), { mount: '/mnt/uploads' }),
+      d('/var/spool/cron', 12 * 1024, 'should', 'Crontab'),
+      d('/var/log', 1.8 * GiB, 'optional', L2('Log cũ — VPS mới tự tạo log mới', 'Old logs — the new VPS writes its own')),
+      d('/var/backups', 5.6 * GiB, 'optional', L2('Bản backup cũ', 'Old backups')),
+      d('/home/deploy/.cache', 900 * MiB, 'optional', L2('Cache, tạo lại được', 'Cache, can be rebuilt')),
+      d('/var/cache', null, 'optional', L2('Quét quá 20 giây — chưa rõ dung lượng', 'Scan took over 20 s — size unknown')),
+      d('/mnt/nas', null, 'optional', L2('NFS 10.0.0.5:/exports/media — không đo dung lượng', 'NFS 10.0.0.5:/exports/media — size not measured'), { mount: true, net: true }),
+      d('/var/tmp', 310 * MiB, 'optional', L2('File tạm', 'Temporary files')),
+      d('/opt/old-release', 1.1 * GiB, 'optional', L2('Bản release cũ', 'Previous release')),
+      d('/srv/exports', 760 * MiB, 'optional', L2('File CSV xuất định kỳ', 'Scheduled CSV exports')),
+      d('/var/mail', 45 * MiB, 'optional', L2('Hộp thư local', 'Local mailboxes')),
+      d('/home/deploy/node_modules_cache', 1.4 * GiB, 'optional', L2('Cache npm', 'npm cache')),
+      d('/usr', 4.1 * GiB, 'system', L2('Phần mềm hệ thống', 'System software'), { locked: true, selected: !up }),
+      d('/var/lib/apt', 210 * MiB, 'system', L2('Dữ liệu apt', 'apt data'), { locked: true, selected: !up }),
+    ],
+    symlinks: [{ link: '/var/www/shop/storage', target: '/mnt/uploads/storage' }],
+    warnings: [L2('/var/cache: du quá 20 giây, bỏ qua đo dung lượng.', '/var/cache: du took over 20 s, size skipped.')],
+  };
+}
+function demoRun(job, body) {
+  const ev = [];
+  const log = (ms, line) => ev.push([ms, { type: 'log', line }]);
+  const fin = (ms, result, type = 'done') => ev.push([ms, { type, job, result }]);
+  const up = body.mode === 'upgrade';
+  const tv = up ? '24.04' : '22.04';
+  const fp = { source: dfp('Qm7xK2p9Vd4L'), target: dfp('Rt8nW3zB6cYh') };
+  const progress = (n, ms, total, speed) => {
+    for (let i = 1; i <= n; i++) {
+      const pct = Math.round((i / n) * 100), done = Math.round((total * pct) / 100);
+      log(ms, `${done.toLocaleString('en-US')}  ${pct}%   ${(speed * (0.9 + Math.random() * 0.2)).toFixed(2)}MB/s    ${hms((total - done) / (speed * MiB))} (xfr#${i * 37}, to-chk=${Math.max(0, 2000 - i * Math.ceil(2000 / n))}/2000)`);
+      if (job === 'Clone' && i === Math.round(n * 0.55)) log(0, '! file has vanished: "/var/log/nginx/access.log.1"');
+    }
+  };
+  log(150, `Log: ~/.server-cloner/logs/${job.toLowerCase()}-demo.log`);
+  if (job === 'Connect') {
+    log(500, `SSH → ${body.source.host}:22 … OK (root)`);
+    log(500, `SSH → ${body.target.host}:22 … OK (root)`);
+    log(900, `${body.target.host} → ${body.source.host}: ping 48 ms, 112.4 MB/s`);
+    fin(400, {
+      ok: true,
+      source: { ok: true, host: body.source.host, fingerprint: fp.source, os: 'ubuntu 22.04 x86_64', root: true },
+      target: { ok: true, host: body.target.host, fingerprint: fp.target, os: `ubuntu ${tv} x86_64`, root: true },
+      link: { ok: true, latencyMs: 48, bandwidthMBps: 112.4 },
+      tools: { source: { rsync: true }, target: { rsync: true, ssh: true, sshKeygen: true } },
+      hints: [L2('Độ trễ VPS mới → VPS cũ 48 ms (khác khu vực): Clone vẫn ổn, Cutover có thể lâu hơn vài phút.', 'New → old VPS latency is 48 ms (different regions): Clone is fine, Cutover may take a few minutes longer.')],
+    });
+  } else if (job === 'Preflight') {
+    log(500, 'OS: ubuntu 22.04 → ubuntu ' + tv);
+    log(500, 'Docker: 3 container · pm2: deploy · DB: mysql, redis-server');
+    log(400, '! /mnt/uploads: mount phụ ngoài /');
+    fin(500, {
+      mode: up ? 'upgrade' : 'same', compatible: true, osMatch: !up, reason: up ? L2('Nâng cấp 22.04 → 24.04 cùng distro', 'Upgrade 22.04 → 24.04 within one distro') : '',
+      os: { source: { id: 'ubuntu', versionId: '22.04' }, target: { id: 'ubuntu', versionId: tv } }, arch: { source: 'x86_64', target: 'x86_64' },
+      disk: { sourceUsedBytes: 40.1 * GiB, targetFreeBytes: 52 * GiB, ok: true },
+      mounts: ['/mnt/uploads', '/mnt/nas'],
+      docker: { installed: true, running: true, containers: [{ name: 'shop-web', restart: 'unless-stopped' }, { name: 'shop-worker', restart: 'always' }, { name: 'redis', restart: 'no' }] },
+      pm2Users: ['deploy'], manualProcs: [{ pid: 2311, user: 'deploy', cwd: '/srv/report', cmd: 'python3 report.py --serve' }],
+      dbServices: ['mysql', 'redis-server'], ports: [22, 80, 443, 3306, 6379],
+      ipHits: ['/etc/nginx/sites-enabled/shop.conf', '/srv/shop/.env'], domains: ['shop.example.com', 'api.example.com'],
+      warnings: [L2('Mount /mnt/uploads (12 GB) nằm ngoài / — chọn nó ở bước “Chọn thư mục” để chuyển.', 'Mount /mnt/uploads (12 GB) is outside / — select it in “Choose folders” to move it.'),
+        L2('Container redis có restart policy "no" — cần start tay sau boot.', 'Container redis has restart policy "no" — start it manually after boot.')],
+      ...(up && { install: { stack: ['nginx', 'docker', 'nodejs 20', 'pm2', 'mysql'], manual: ['htop', 'git', 'curl', 'unzip', 'certbot', 'python3-pip'] }, dbEngines: ['mysql'], dataPaths: ['/etc/nginx', '/var/www', '/srv', '/home'] }),
+      fingerprints: fp,
+    });
+  } else if (job === 'Scan') {
+    log(400, 'du -x --max-depth=2 / (20 s / thư mục)…');
+    log(900, '! /var/cache: quá 20 giây, bỏ qua');
+    log(300, '/mnt/nas: nfs4 — bỏ qua du');
+    fin(500, demoScan(up));
+  } else if (job === 'Clone') {
+    const total = state.scan ? selTotals().bytes : 38 * GiB;
+    const speed = body.bwlimit === 'none' ? 112.4 : body.bwlimit === 'auto' ? 67.4 : Number(body.bwlimit) || 50;
+    if (body.bwlimit === 'auto') log(600, 'Đo băng thông nguồn → đích: 112.4 MB/s → giới hạn rsync 67.4 MB/s (60%)');
+    if (up) log(700, 'Cài gói trên đích: nginx docker.io nodejs pm2 mysql-server …');
+    log(400, 'rsync pass 1 (app trên VPS cũ vẫn chạy)…');
+    progress(40, 280, total, speed);
+    log(300, 'Pass 1 xong. Khi sẵn sàng, bấm Cutover (pass 2).');
+    if (up) log(0, '! Gói chưa cài được trên đích (cài tay nếu cần): php8.1-fpm');
+    fin(300, { ok: true, verify: null, ...(up && { install: { installed: ['nginx', 'docker.io', 'nodejs', 'pm2', 'mysql-server'], failed: ['php8.1-fpm'] } }) });
+  } else if (job === 'Cutover') {
+    const fail = ++demo.cutRuns === 1;
+    log(400, 'HTTP nguồn: shop.example.com, api.example.com (4 kiểm tra)');
+    log(500, 'Dừng app trên VPS cũ: docker (3), pm2 (deploy), mysql…');
+    progress(12, 220, 1.6 * GiB, 112.4);
+    log(400, 'Sync xong. Reboot VPS mới…');
+    log(1300, 'VPS mới đã lên. Kiểm tra cổng, container, HTTP…');
+    log(800, 'Verify lần 1: thiếu cổng -, container 3/3, HTTP lệch 1/4 — chờ 5s');
+    if (fail) {
+      log(1000, '! HTTP api.example.com (https): nguồn 200 ≠ đích 502');
+      log(100, 'Cảnh báo: verify chưa đạt (HTTP khác nguồn: api.example.com https 200≠502) — CHƯA nên đổi DNS; VPS nguồn đang dừng, bấm Rollback nếu cần');
+      log(100, t('demo_cut_hint'));
+      fin(200, { ok: false, verify: { ok: false, portsMissing: [], containers: { expected: 3, running: 3 }, units: { 'report.service': 'active' }, http: { ok: false, checked: 4, mismatches: [{ domain: 'api.example.com', scheme: 'https', source: '200', target: '502' }] } } });
+    } else {
+      log(1200, 'Verify lần 2: OK — cổng 22, 80, 443, 3306, 6379 · container 3/3 · HTTP 4/4 khớp');
+      fin(300, { ok: true, verify: { ok: true, portsMissing: [], containers: { expected: 3, running: 3 }, units: { 'report.service': 'active' }, http: { ok: true, checked: 4, mismatches: [] } } });
+    }
+  } else if (job === 'Rollback') {
+    log(600, 'Khởi động lại mysql, docker (3 container), pm2 (deploy) trên VPS cũ…');
+    fin(900, { ok: true });
+  }
+  let at = 0;
+  for (const [ms, e] of ev) { at += ms; setTimeout(() => onEvent(e), at); }
+}
+if (DEMO) {
+  const fill = (side, host) => {
+    const box = document.querySelector(`[data-side="${side}"]`);
+    box.querySelector('[name="host"]').value = host;
+    box.querySelector('[name="password"]').value = 'demo-password';
+  };
+  fill('source', '203.0.113.10');
+  fill('target', '198.51.100.20');
+}
+
+setLang(lang, false);
+goto(1, false);
+if (DEMO) appendLog(t('demo_note'), 'sep');
+</script>
+</body>
+</html>

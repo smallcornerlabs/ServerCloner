@@ -1,0 +1,64 @@
+# Server Cloner — Free Linux VPS Migration Tool
+
+**English** · [Tiếng Việt](README.vi.md) · [Official project site](https://smallcornerlabs.com/server-cloner)
+
+Move Linux applications and data from an old VPS to a new VPS or cloud server you administer. Server Cloner is a free, MIT-licensed tool by SmallCornerLabs. It runs on your computer and guides you through SSH checks, a two-pass transfer, and the final cutover.
+
+It is useful when your VPS renewal price goes up or you want to change providers without rebuilding every service by hand. You can explore the dashboard with demo data before connecting any servers.
+
+![English Server Cloner demo showing server setup, connection checks, folder selection, transfer and cutover](demo/server-cloner-en.gif)
+
+## How Linux VPS migration works
+
+| Migration mode | When to use it | What happens |
+| --- | --- | --- |
+| **Same Linux release** | Both servers run the same distribution and release, such as Ubuntu 22.04 → 22.04. | Copies the Linux filesystem with rsync. Review the selected paths, mounted volumes, and SSH access that may be copied to the destination. |
+| **Upgrade within a distribution** | Moving to a supported newer release of the same distribution, such as Ubuntu 22.04 → 24.04. | Reinstalls supported packages through apt, copies selected data and configuration, and uses dump and restore where supported. |
+
+The upgrade workflow targets Ubuntu and Debian. Review preflight results for your OS, services, mounts, and databases before proceeding. Changing distributions or downgrading is outside the supported workflow.
+
+## Install and run on your computer
+
+1. Install [Node.js 24 LTS](https://nodejs.org/en/download/) or newer. On Windows use the installer, on macOS use the macOS package, and on Linux you can use [nvm](https://github.com/nvm-sh/nvm#installing-and-updating) with `nvm install 24`. Open a fresh terminal and check `node -v` and `npm -v`.
+2. Clone the repository, install the locked dependencies, and start the dashboard.
+
+   ```bash
+   git clone https://github.com/left-official-1/ServerCloner.git
+   cd ServerCloner
+   npm ci
+   npm start
+   ```
+
+3. Open **http://127.0.0.1:3000/**. English is the default. Select **VI** to switch to Vietnamese. For a walkthrough with sample data, open **http://127.0.0.1:3000/?demo=1**.
+
+If you prefer a ZIP, use the [Server Cloner download and setup guide](https://smallcornerlabs.com/server-cloner). The dashboard needs the local Node process.
+
+## Move an old VPS to a new VPS
+
+1. **Prepare both servers.** Back up the source and test that you can restore it. Use a destination you can overwrite. Have SSH access with root or passwordless sudo on both servers, and check that the destination can open an SSH connection to the source.
+2. **Run connection checks and preflight.** Get the expected SSH host fingerprints from a trusted channel and compare them with the values shown in the dashboard. Initial connection checks and preflight can authenticate before confirmation, so enter credentials only for hosts you already trust.
+3. **Choose what to transfer and run Clone.** Review Docker volumes, database directories, and additional mounts. The first pass copies data while the source remains active.
+4. **Run Cutover in a maintenance window.** The final pass can stop services and reboot the destination. Before changing DNS, verify SSH access, HTTPS, application health, database reads and background jobs on the destination.
+5. **Change DNS once the destination passes.** Keep the source available while you validate traffic. Review which system accepted writes before rolling back DNS. The app's rollback action restarts source services; assess any data written on the destination separately.
+
+Use the [Linux VPS migration checklist](https://smallcornerlabs.com/blog/vps-to-vps-migration-checklist) to plan backups, verification and DNS cutover.
+
+## How Server Cloner handles SSH credentials
+
+- The dashboard binds to `127.0.0.1`. The app uses SSH credentials from the form in the local process to authenticate to the source and destination. The local app has no SmallCornerLabs account or hosted migration backend.
+- The destination pulls data directly from the source over SSH. The app creates temporary SSH access for the transfer and attempts to remove it during cleanup. After an interruption, review both machines for leftover access.
+- Job logs stay on your computer in `~/.server-cloner/logs/` by default. Review and redact logs before sharing them. The filesystem copy itself can include user accounts, SSH access files and application secrets, depending on what you select.
+
+## Frequently asked questions
+
+**Can I migrate Docker workloads?** Check where Compose stores persistent data and whether it uses bind mounts or named volumes. Then verify the restored containers, their data and health on the destination.
+
+**Can I keep the same IP address?** The tool copies server workloads. IP reassignment depends on your providers. If the IP changes, update the relevant DNS records after testing the new server.
+
+**Can I migrate with zero downtime?** The first pass reduces the work left for cutover. Plan for a maintenance window when services stop or the final state is synchronized.
+
+## Contributing
+
+Run `npm test` for unit tests and `npm run test:integration` for container-based integration tests with local Docker. For issues, include the Server Cloner version, source and target OS versions, and sanitized output. Share credentials and private keys with nobody.
+
+See the [SmallCornerLabs local setup guide](https://smallcornerlabs.com/blog/run-server-cloner-locally) for a walkthrough. Source code is available under the [MIT License](LICENSE).

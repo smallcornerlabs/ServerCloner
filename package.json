@@ -1,0 +1,16 @@
+{
+  "name": "server-cloner",
+  "version": "1.2.0",
+  "private": true,
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=24" },
+  "scripts": {
+    "start": "node server.js",
+    "test": "node --test test/unit.test.js",
+    "test:integration": "node --test --test-concurrency=1 test/integration/"
+  },
+  "dependencies": {
+    "ssh2": "^1.16.0"
+  }
+}
