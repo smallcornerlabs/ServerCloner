@@ -1,6 +1,10 @@
 # Server Cloner — Free Linux VPS Migration Tool
 
-**English** · [Tiếng Việt](README.vi.md) · [Official project site](https://smallcornerlabs.com/server-cloner)
+**English** · [Tiếng Việt](README.vi.md)
+
+**Official website** · <https://smallcornerlabs.com/server-cloner>
+
+**[Download Server Cloner ZIP](https://github.com/left-official-1/ServerCloner/releases/latest/download/server-cloner-local.zip)**
 
 Move Linux applications and data from an old VPS to a new VPS or cloud server you administer. Server Cloner is a free, MIT-licensed tool by SmallCornerLabs. It runs on your computer and guides you through SSH checks, a two-pass transfer, and the final cutover.
 
@@ -31,7 +35,7 @@ The upgrade workflow targets Ubuntu and Debian. Review preflight results for you
 
 3. Open **http://127.0.0.1:3000/**. English is the default. Select **VI** to switch to Vietnamese. For a walkthrough with sample data, open **http://127.0.0.1:3000/?demo=1**.
 
-If you prefer a ZIP, use the [Server Cloner download and setup guide](https://smallcornerlabs.com/server-cloner). The dashboard needs the local Node process.
+If you prefer a ZIP, [download the release asset](https://github.com/left-official-1/ServerCloner/releases/latest/download/server-cloner-local.zip), extract it, then run `npm ci` and `npm start` in the extracted folder.
 
 ## Move an old VPS to a new VPS
 

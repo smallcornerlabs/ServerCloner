@@ -1,6 +1,10 @@
 # Server Cloner — Công cụ chuyển VPS Linux miễn phí
 
-[English](README.md) · **Tiếng Việt** · [Trang chính thức của Server Cloner](https://smallcornerlabs.com/vi/server-cloner)
+[English](README.md) · **Tiếng Việt**
+
+**Trang chính thức** · <https://smallcornerlabs.com/vi/server-cloner>
+
+**[Tải Server Cloner ZIP](https://github.com/left-official-1/ServerCloner/releases/latest/download/server-cloner-local.zip)**
 
 Chuyển ứng dụng và dữ liệu từ VPS Linux cũ sang VPS hoặc máy chủ cloud mới do bạn quản trị. Server Cloner là công cụ mã nguồn mở theo giấy phép MIT của SmallCornerLabs. Ứng dụng chạy trên máy của bạn và hướng dẫn qua các bước kiểm tra SSH, đồng bộ hai lượt và chuyển lưu lượng.
 
@@ -31,7 +35,7 @@ Chế độ nâng cấp dành cho Ubuntu và Debian. Kiểm tra kết quả Pref
 
 3. Mở **http://127.0.0.1:3000/**. Giao diện mặc định là tiếng Anh. Chọn **VI** để chuyển sang tiếng Việt. Xem quy trình bằng dữ liệu mẫu tại **http://127.0.0.1:3000/?demo=1**.
 
-Nếu muốn tải ZIP, xem [trang tải và hướng dẫn cài Server Cloner](https://smallcornerlabs.com/vi/server-cloner). Giao diện cần tiến trình Node chạy trên máy của bạn.
+Nếu muốn tải ZIP, [tải file từ bản phát hành](https://github.com/left-official-1/ServerCloner/releases/latest/download/server-cloner-local.zip), giải nén rồi chạy `npm ci` và `npm start` trong thư mục đã giải nén.
 
 ## Các bước chuyển từ VPS cũ sang VPS mới
 
