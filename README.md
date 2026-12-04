@@ -4,7 +4,7 @@
 
 **English** · [Tiếng Việt](README.vi.md)
 
-[![Latest release](https://img.shields.io/github/v/release/left-official-1/ServerCloner)](https://github.com/left-official-1/ServerCloner/releases/latest) [![MIT License](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/left-official-1/ServerCloner)](https://github.com/left-official-1/ServerCloner/releases/latest) [![MIT License](https://img.shields.io/badge/License-MIT-blue)](LICENSE) [![Unit tests](https://github.com/left-official-1/ServerCloner/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/left-official-1/ServerCloner/actions/workflows/ci.yml)
 
 Migrate Linux applications and data between VPS or cloud servers you administer. Server Cloner is free, runs on your computer, and guides you through SSH checks, a two-pass transfer, and cutover.
 

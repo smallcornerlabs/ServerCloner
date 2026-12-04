@@ -4,7 +4,7 @@
 
 [English](README.md) · **Tiếng Việt**
 
-[![Latest release](https://img.shields.io/github/v/release/left-official-1/ServerCloner)](https://github.com/left-official-1/ServerCloner/releases/latest) [![MIT License](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
+[![Latest release](https://img.shields.io/github/v/release/left-official-1/ServerCloner)](https://github.com/left-official-1/ServerCloner/releases/latest) [![MIT License](https://img.shields.io/badge/License-MIT-blue)](LICENSE) [![Unit tests](https://github.com/left-official-1/ServerCloner/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/left-official-1/ServerCloner/actions/workflows/ci.yml)
 
 Chuyển ứng dụng và dữ liệu Linux giữa các VPS hoặc máy chủ Cloud do bạn quản trị. Server Cloner miễn phí, chạy trên máy của bạn và hướng dẫn từ kiểm tra SSH đến đồng bộ hai lượt và chuyển lưu lượng.
 
