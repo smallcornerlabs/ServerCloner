@@ -1,14 +1,34 @@
+<p align="center"><img src="demo/smallcornerlabs-wordmark.png" alt="SmallCornerLabs" width="360"></p>
+
 # Server Cloner — Công cụ chuyển VPS Linux miễn phí
 
 [English](README.md) · **Tiếng Việt**
 
+[![Latest release](https://img.shields.io/github/v/release/left-official-1/ServerCloner)](https://github.com/left-official-1/ServerCloner/releases/latest) [![MIT License](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
+
+Chuyển ứng dụng và dữ liệu Linux giữa các VPS hoặc máy chủ Cloud do bạn quản trị. Server Cloner miễn phí, chạy trên máy của bạn và hướng dẫn từ kiểm tra SSH đến đồng bộ hai lượt và chuyển lưu lượng.
+
+**[Tải ZIP](https://github.com/left-official-1/ServerCloner/releases/latest/download/server-cloner-local.zip)** · **[Bắt đầu nhanh](#bắt-đầu-nhanh)** · **[Thử demo](#thử-demo)**
+
 **Trang chính thức** · <https://smallcornerlabs.com/vi/server-cloner>
 
-**[Tải Server Cloner ZIP](https://github.com/left-official-1/ServerCloner/releases/latest/download/server-cloner-local.zip)**
+## Bắt đầu nhanh
 
-Chuyển ứng dụng và dữ liệu từ VPS Linux cũ sang VPS hoặc máy chủ cloud mới do bạn quản trị. Server Cloner là công cụ mã nguồn mở theo giấy phép MIT của SmallCornerLabs. Ứng dụng chạy trên máy của bạn và hướng dẫn qua các bước kiểm tra SSH, đồng bộ hai lượt và chuyển lưu lượng.
+1. Cài [Node.js 24 LTS trở lên](https://nodejs.org/en/download/). Trên Windows hoặc macOS, dùng bộ cài chính thức. Trên Linux, có thể dùng `nvm install 24` sau khi cài [nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+2. [Tải ZIP và giải nén](https://github.com/left-official-1/ServerCloner/releases/latest/download/server-cloner-local.zip), rồi mở terminal trong thư mục đã giải nén và chạy:
 
-Công cụ phù hợp khi VPS hết giá ưu đãi, phí gia hạn tăng hoặc bạn muốn đổi nhà cung cấp. Bạn có thể xem demo bằng dữ liệu mẫu trước khi kết nối máy chủ thật.
+   ```bash
+   npm ci
+   npm start
+   ```
+
+3. Mở <http://127.0.0.1:3000/>. Giao diện mặc định là tiếng Anh. Chọn **VI** trên dashboard để chuyển sang tiếng Việt.
+
+Nếu dùng Git, clone [repo](https://github.com/left-official-1/ServerCloner) rồi chạy hai lệnh trên ở thư mục gốc.
+
+## Thử demo
+
+Sau khi khởi động ứng dụng, mở <http://127.0.0.1:3000/?demo=1>. Chế độ demo dùng dữ liệu mẫu để bạn xem quy trình trước khi kết nối máy chủ.
 
 ![Demo Server Cloner tiếng Việt với các bước cấu hình máy chủ, kiểm tra kết nối, chọn thư mục và chuyển sang máy mới](demo/server-cloner-vi.gif)
 
@@ -20,22 +40,6 @@ Công cụ phù hợp khi VPS hết giá ưu đãi, phí gia hạn tăng hoặc 
 | **Nâng cấp trong cùng bản phân phối** | Máy đích dùng bản mới hơn được hỗ trợ, ví dụ Ubuntu 22.04 → 24.04. | Cài lại các gói được hỗ trợ qua apt, chép dữ liệu và cấu hình đã chọn, dùng dump và restore khi hệ quản trị cơ sở dữ liệu hỗ trợ. |
 
 Chế độ nâng cấp dành cho Ubuntu và Debian. Kiểm tra kết quả Preflight cho hệ điều hành, dịch vụ, ổ mount và cơ sở dữ liệu trước khi chạy. Công cụ hiện hỗ trợ nâng cấp trong cùng bản phân phối và sao chép cùng phiên bản.
-
-## Cài và chạy trên máy của bạn
-
-1. Cài [Node.js 24 LTS](https://nodejs.org/en/download/) trở lên. Trên Windows và macOS, dùng bộ cài chính thức. Trên Linux, có thể cài [nvm](https://github.com/nvm-sh/nvm#installing-and-updating) rồi chạy `nvm install 24`. Mở terminal mới và chạy `node -v` cùng `npm -v` để kiểm tra.
-2. Tải mã nguồn, cài dependency và khởi động ứng dụng.
-
-   ```bash
-   git clone https://github.com/left-official-1/ServerCloner.git
-   cd ServerCloner
-   npm ci
-   npm start
-   ```
-
-3. Mở **http://127.0.0.1:3000/**. Giao diện mặc định là tiếng Anh. Chọn **VI** để chuyển sang tiếng Việt. Xem quy trình bằng dữ liệu mẫu tại **http://127.0.0.1:3000/?demo=1**.
-
-Nếu muốn tải ZIP, [tải file từ bản phát hành](https://github.com/left-official-1/ServerCloner/releases/latest/download/server-cloner-local.zip), giải nén rồi chạy `npm ci` và `npm start` trong thư mục đã giải nén.
 
 ## Các bước chuyển từ VPS cũ sang VPS mới
 
@@ -66,3 +70,5 @@ Xem thêm [checklist chuyển VPS và Cloud](https://smallcornerlabs.com/vi/blog
 Chạy `npm test` để kiểm tra unit test và `npm run test:integration` để chạy integration test với Docker local. Khi báo lỗi, ghi phiên bản công cụ, hệ điều hành hai máy và gửi log đã che dữ liệu nhạy cảm.
 
 Xem [hướng dẫn chạy Server Cloner local](https://smallcornerlabs.com/vi/blog/run-server-cloner-locally). Mã nguồn dùng [giấy phép MIT](LICENSE).
+
+Gửi báo cáo bảo mật riêng tư theo [chính sách bảo mật](SECURITY.md).

@@ -1,14 +1,34 @@
+<p align="center"><img src="demo/smallcornerlabs-wordmark.png" alt="SmallCornerLabs" width="360"></p>
+
 # Server Cloner — Free Linux VPS Migration Tool
 
 **English** · [Tiếng Việt](README.vi.md)
 
+[![Latest release](https://img.shields.io/github/v/release/left-official-1/ServerCloner)](https://github.com/left-official-1/ServerCloner/releases/latest) [![MIT License](https://img.shields.io/badge/License-MIT-blue)](LICENSE)
+
+Migrate Linux applications and data between VPS or cloud servers you administer. Server Cloner is free, runs on your computer, and guides you through SSH checks, a two-pass transfer, and cutover.
+
+**[Download ZIP](https://github.com/left-official-1/ServerCloner/releases/latest/download/server-cloner-local.zip)** · **[Quick start](#quick-start)** · **[Try demo](#try-demo)**
+
 **Official website** · <https://smallcornerlabs.com/server-cloner>
 
-**[Download Server Cloner ZIP](https://github.com/left-official-1/ServerCloner/releases/latest/download/server-cloner-local.zip)**
+## Quick start
 
-Move Linux applications and data from an old VPS to a new VPS or cloud server you administer. Server Cloner is a free, MIT-licensed tool by SmallCornerLabs. It runs on your computer and guides you through SSH checks, a two-pass transfer, and the final cutover.
+1. Install [Node.js 24 LTS or newer](https://nodejs.org/en/download/). Use the official installer on Windows or macOS, or run `nvm install 24` on Linux after setting up [nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+2. [Download and extract the ZIP](https://github.com/left-official-1/ServerCloner/releases/latest/download/server-cloner-local.zip), then open a terminal in the extracted folder and run:
 
-It is useful when your VPS renewal price goes up or you want to change providers without rebuilding every service by hand. You can explore the dashboard with demo data before connecting any servers.
+   ```bash
+   npm ci
+   npm start
+   ```
+
+3. Open <http://127.0.0.1:3000/>. English is the default. Choose **VI** in the dashboard to switch to Vietnamese.
+
+Prefer Git? Clone [the repository](https://github.com/left-official-1/ServerCloner) and run the same commands from its root.
+
+## Try demo
+
+Open <http://127.0.0.1:3000/?demo=1> after starting the app. Demo mode uses sample data, so you can inspect the workflow before connecting any servers.
 
 ![English Server Cloner demo showing server setup, connection checks, folder selection, transfer and cutover](demo/server-cloner-en.gif)
 
@@ -20,22 +40,6 @@ It is useful when your VPS renewal price goes up or you want to change providers
 | **Upgrade within a distribution** | Moving to a supported newer release of the same distribution, such as Ubuntu 22.04 → 24.04. | Reinstalls supported packages through apt, copies selected data and configuration, and uses dump and restore where supported. |
 
 The upgrade workflow targets Ubuntu and Debian. Review preflight results for your OS, services, mounts, and databases before proceeding. Changing distributions or downgrading is outside the supported workflow.
-
-## Install and run on your computer
-
-1. Install [Node.js 24 LTS](https://nodejs.org/en/download/) or newer. On Windows use the installer, on macOS use the macOS package, and on Linux you can use [nvm](https://github.com/nvm-sh/nvm#installing-and-updating) with `nvm install 24`. Open a fresh terminal and check `node -v` and `npm -v`.
-2. Clone the repository, install the locked dependencies, and start the dashboard.
-
-   ```bash
-   git clone https://github.com/left-official-1/ServerCloner.git
-   cd ServerCloner
-   npm ci
-   npm start
-   ```
-
-3. Open **http://127.0.0.1:3000/**. English is the default. Select **VI** to switch to Vietnamese. For a walkthrough with sample data, open **http://127.0.0.1:3000/?demo=1**.
-
-If you prefer a ZIP, [download the release asset](https://github.com/left-official-1/ServerCloner/releases/latest/download/server-cloner-local.zip), extract it, then run `npm ci` and `npm start` in the extracted folder.
 
 ## Move an old VPS to a new VPS
 
@@ -66,3 +70,5 @@ Use the [Linux VPS migration checklist](https://smallcornerlabs.com/blog/vps-to-
 Run `npm test` for unit tests and `npm run test:integration` for container-based integration tests with local Docker. For issues, include the Server Cloner version, source and target OS versions, and sanitized output. Share credentials and private keys with nobody.
 
 See the [SmallCornerLabs local setup guide](https://smallcornerlabs.com/blog/run-server-cloner-locally) for a walkthrough. Source code is available under the [MIT License](LICENSE).
+
+Report security concerns privately using the [security policy](SECURITY.md).
