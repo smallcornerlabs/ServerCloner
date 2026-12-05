@@ -4,18 +4,18 @@
 
 **English** · [Tiếng Việt](README.vi.md)
 
-[![Latest release](https://img.shields.io/github/v/release/left-official-1/ServerCloner)](https://github.com/left-official-1/ServerCloner/releases/latest) [![MIT License](https://img.shields.io/badge/License-MIT-blue)](LICENSE) [![Unit tests](https://github.com/left-official-1/ServerCloner/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/left-official-1/ServerCloner/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/smallcornerlabs/ServerCloner)](https://github.com/smallcornerlabs/ServerCloner/releases/latest) [![MIT License](https://img.shields.io/badge/License-MIT-blue)](LICENSE) [![Unit tests](https://github.com/smallcornerlabs/ServerCloner/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/smallcornerlabs/ServerCloner/actions/workflows/ci.yml)
 
 Migrate Linux applications and data between VPS or cloud servers you administer. Server Cloner is free, runs on your computer, and guides you through SSH checks, a two-pass transfer, and cutover.
 
-**[Download ZIP](https://github.com/left-official-1/ServerCloner/releases/latest/download/server-cloner-local.zip)** · **[Quick start](#quick-start)** · **[Try demo](#try-demo)**
+**[Download ZIP](https://github.com/smallcornerlabs/ServerCloner/releases/latest/download/server-cloner-local.zip)** · **[Quick start](#quick-start)** · **[Try demo](#try-demo)**
 
 **Official website** · <https://smallcornerlabs.com/server-cloner>
 
 ## Quick start
 
 1. Install [Node.js 24 LTS or newer](https://nodejs.org/en/download/). Use the official installer on Windows or macOS, or run `nvm install 24` on Linux after setting up [nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
-2. [Download and extract the ZIP](https://github.com/left-official-1/ServerCloner/releases/latest/download/server-cloner-local.zip), then open a terminal in the extracted folder and run:
+2. [Download and extract the ZIP](https://github.com/smallcornerlabs/ServerCloner/releases/latest/download/server-cloner-local.zip), then open a terminal in the extracted folder and run:
 
    ```bash
    npm ci
@@ -24,7 +24,7 @@ Migrate Linux applications and data between VPS or cloud servers you administer.
 
 3. Open <http://127.0.0.1:3000/>. English is the default. Choose **VI** in the dashboard to switch to Vietnamese.
 
-Prefer Git? Clone [the repository](https://github.com/left-official-1/ServerCloner) and run the same commands from its root.
+Prefer Git? Clone [the repository](https://github.com/smallcornerlabs/ServerCloner) and run the same commands from its root.
 
 ## Try demo
 

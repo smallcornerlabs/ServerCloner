@@ -4,18 +4,18 @@
 
 [English](README.md) · **Tiếng Việt**
 
-[![Latest release](https://img.shields.io/github/v/release/left-official-1/ServerCloner)](https://github.com/left-official-1/ServerCloner/releases/latest) [![MIT License](https://img.shields.io/badge/License-MIT-blue)](LICENSE) [![Unit tests](https://github.com/left-official-1/ServerCloner/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/left-official-1/ServerCloner/actions/workflows/ci.yml)
+[![Latest release](https://img.shields.io/github/v/release/smallcornerlabs/ServerCloner)](https://github.com/smallcornerlabs/ServerCloner/releases/latest) [![MIT License](https://img.shields.io/badge/License-MIT-blue)](LICENSE) [![Unit tests](https://github.com/smallcornerlabs/ServerCloner/actions/workflows/ci.yml/badge.svg?branch=main)](https://github.com/smallcornerlabs/ServerCloner/actions/workflows/ci.yml)
 
 Chuyển ứng dụng và dữ liệu Linux giữa các VPS hoặc máy chủ Cloud do bạn quản trị. Server Cloner miễn phí, chạy trên máy của bạn và hướng dẫn từ kiểm tra SSH đến đồng bộ hai lượt và chuyển lưu lượng.
 
-**[Tải ZIP](https://github.com/left-official-1/ServerCloner/releases/latest/download/server-cloner-local.zip)** · **[Bắt đầu nhanh](#bắt-đầu-nhanh)** · **[Thử demo](#thử-demo)**
+**[Tải ZIP](https://github.com/smallcornerlabs/ServerCloner/releases/latest/download/server-cloner-local.zip)** · **[Bắt đầu nhanh](#bắt-đầu-nhanh)** · **[Thử demo](#thử-demo)**
 
 **Trang chính thức** · <https://smallcornerlabs.com/vi/server-cloner>
 
 ## Bắt đầu nhanh
 
 1. Cài [Node.js 24 LTS trở lên](https://nodejs.org/en/download/). Trên Windows hoặc macOS, dùng bộ cài chính thức. Trên Linux, có thể dùng `nvm install 24` sau khi cài [nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
-2. [Tải ZIP và giải nén](https://github.com/left-official-1/ServerCloner/releases/latest/download/server-cloner-local.zip), rồi mở terminal trong thư mục đã giải nén và chạy:
+2. [Tải ZIP và giải nén](https://github.com/smallcornerlabs/ServerCloner/releases/latest/download/server-cloner-local.zip), rồi mở terminal trong thư mục đã giải nén và chạy:
 
    ```bash
    npm ci
@@ -24,7 +24,7 @@ Chuyển ứng dụng và dữ liệu Linux giữa các VPS hoặc máy chủ Cl
 
 3. Mở <http://127.0.0.1:3000/>. Giao diện mặc định là tiếng Anh. Chọn **VI** trên dashboard để chuyển sang tiếng Việt.
 
-Nếu dùng Git, clone [repo](https://github.com/left-official-1/ServerCloner) rồi chạy hai lệnh trên ở thư mục gốc.
+Nếu dùng Git, clone [repo](https://github.com/smallcornerlabs/ServerCloner) rồi chạy hai lệnh trên ở thư mục gốc.
 
 ## Thử demo
 
