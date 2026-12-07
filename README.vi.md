@@ -8,7 +8,7 @@
 
 Chuyển ứng dụng và dữ liệu Linux giữa các VPS hoặc máy chủ Cloud do bạn quản trị. Server Cloner miễn phí, chạy trên máy của bạn và hướng dẫn từ kiểm tra SSH đến đồng bộ hai lượt và chuyển lưu lượng.
 
-**[Tải ZIP](https://github.com/smallcornerlabs/ServerCloner/releases/latest/download/server-cloner-local.zip)** · **[Bắt đầu nhanh](#bắt-đầu-nhanh)** · **[Thử demo](#thử-demo)**
+**[Tải ZIP](https://github.com/smallcornerlabs/ServerCloner/releases/latest/download/server-cloner-local.zip)** · **[Bắt đầu nhanh](#bắt-đầu-nhanh)** · **[Thử demo](#thử-demo)** · **[Benchmark](#benchmark-ssh-và-preflight)**
 
 **Trang chính thức** · <https://smallcornerlabs.com/vi/server-cloner>
 
@@ -40,6 +40,21 @@ Sau khi khởi động ứng dụng, mở <http://127.0.0.1:3000/?demo=1>. Chế
 | **Nâng cấp trong cùng bản phân phối** | Máy đích dùng bản mới hơn được hỗ trợ, ví dụ Ubuntu 22.04 → 24.04. | Cài lại các gói được hỗ trợ qua apt, chép dữ liệu và cấu hình đã chọn, dùng dump và restore khi hệ quản trị cơ sở dữ liệu hỗ trợ. |
 
 Chế độ nâng cấp dành cho Ubuntu và Debian. Kiểm tra kết quả Preflight cho hệ điều hành, dịch vụ, ổ mount và cơ sở dữ liệu trước khi chạy. Công cụ hiện hỗ trợ nâng cấp trong cùng bản phân phối và sao chép cùng phiên bản.
+
+## Benchmark SSH và Preflight
+
+Ngày 07/12/2026, đội SmallCornerLabs đo v1.2.0 trên cặp VPS thật gồm nguồn Ubuntu 22.04 và đích Ubuntu 24.04 ở MONA Cloud. Dashboard chạy local trên Mac với Node.js 24.
+
+![Server Cloner chạy local, kiểm tra SSH tới hai VPS và đo luồng dữ liệu thử truyền trực tiếp từ máy nguồn tới máy đích](demo/ssh-preflight-benchmark-vi.png)
+
+| Phép đo | Kết quả |
+| --- | --- |
+| Mở phiên SSH và chạy lệnh kiểm tra từ đích tới nguồn | 757–778 ms trong hai lượt thành công |
+| Băng thông SSH với dữ liệu thử | 17,8–17,9 MiB/s, tối đa 64 MiB mỗi lượt đo |
+| Kiểm tra kết nối | Hai lượt qua. Một lượt bị ngắt trước khi bắt tay SSH với nguồn. |
+| Preflight ở chế độ Khác version | 52,6 giây. Qua kiểm tra tương thích và dung lượng. |
+
+Phạm vi benchmark gồm SSH và Preflight. Dữ liệu đo là dữ liệu thử. Thời gian chuyển thực tế còn phụ thuộc vào tệp, package, cơ sở dữ liệu và bước kiểm tra dịch vụ. Xem [phương pháp và kết quả đầy đủ](https://smallcornerlabs.com/vi/blog/server-cloner-ssh-preflight-benchmark) và [số liệu từng lượt](benchmarks/ssh-preflight-2026-12-07.json).
 
 ## Các bước chuyển từ VPS cũ sang VPS mới
 

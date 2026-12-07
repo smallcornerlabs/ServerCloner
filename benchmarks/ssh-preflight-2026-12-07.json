@@ -1,0 +1,17 @@
+{
+  "date": "2026-12-07",
+  "version": "1.2.0",
+  "controller": { "platform": "macOS", "nodeVersion": "24.21.0", "bind": "localhost" },
+  "source": { "os": "Ubuntu 22.04 LTS", "architecture": "x86_64", "vcpus": 2, "ramMiB": 935 },
+  "destination": { "provider": "MONA Cloud", "os": "Ubuntu 24.04 LTS", "architecture": "x86_64", "vcpus": 1, "ramMiB": 1024 },
+  "probe": { "payload": "synthetic zero-byte stream", "maxMiB": 64, "timeoutSeconds": 5 },
+  "connectionChecks": [
+    { "trial": 1, "totalElapsedMs": 1402, "outcome": "source SSH handshake failed" },
+    { "trial": 2, "totalElapsedMs": 8938, "outcome": "passed", "targetToSourceSshCommandMs": 757, "probeMiBPerSecond": 17.9 },
+    { "trial": 3, "totalElapsedMs": 9269, "outcome": "passed", "targetToSourceSshCommandMs": 778, "probeMiBPerSecond": 17.8 }
+  ],
+  "preflight": [
+    { "mode": "same", "totalElapsedMs": 56035, "compatible": false, "diskCheckPassed": true },
+    { "mode": "upgrade", "totalElapsedMs": 52638, "compatible": true, "diskCheckPassed": true }
+  ]
+}

@@ -8,7 +8,7 @@
 
 Migrate Linux applications and data between VPS or cloud servers you administer. Server Cloner is free, runs on your computer, and guides you through SSH checks, a two-pass transfer, and cutover.
 
-**[Download ZIP](https://github.com/smallcornerlabs/ServerCloner/releases/latest/download/server-cloner-local.zip)** · **[Quick start](#quick-start)** · **[Try demo](#try-demo)**
+**[Download ZIP](https://github.com/smallcornerlabs/ServerCloner/releases/latest/download/server-cloner-local.zip)** · **[Quick start](#quick-start)** · **[Try demo](#try-demo)** · **[Benchmark](#ssh-and-preflight-benchmark)**
 
 **Official website** · <https://smallcornerlabs.com/server-cloner>
 
@@ -40,6 +40,21 @@ Open <http://127.0.0.1:3000/?demo=1> after starting the app. Demo mode uses samp
 | **Upgrade within a distribution** | Moving to a supported newer release of the same distribution, such as Ubuntu 22.04 → 24.04. | Reinstalls supported packages through apt, copies selected data and configuration, and uses dump and restore where supported. |
 
 The upgrade workflow targets Ubuntu and Debian. Review preflight results for your OS, services, mounts, and databases before proceeding. Changing distributions or downgrading is outside the supported workflow.
+
+## SSH and Preflight benchmark
+
+We tested v1.2.0 on December 7, 2026 between a live Ubuntu 22.04 source VPS and an Ubuntu 24.04 destination on MONA Cloud. The dashboard ran locally on a Mac with Node.js 24.
+
+![Local Server Cloner checks SSH to both VPS hosts while a synthetic data stream travels directly from source to destination](demo/ssh-preflight-benchmark.png)
+
+| Measurement | Observed result |
+| --- | --- |
+| Destination-to-source SSH setup and remote command | 757–778 ms across two successful trials |
+| Synthetic SSH stream | 17.8–17.9 MiB/s, with up to 64 MiB per probe |
+| Connection checks | Two passed. One failed before the source SSH handshake. |
+| Upgrade Preflight | 52.6 s. OS compatibility and disk-space checks passed. |
+
+The benchmark covers SSH and Preflight. The stream uses synthetic data, and migration time depends on the actual files, packages, databases and service checks. See the [full benchmark methodology and results](https://smallcornerlabs.com/blog/server-cloner-ssh-preflight-benchmark) and [individual measurements](benchmarks/ssh-preflight-2026-12-07.json).
 
 ## Move an old VPS to a new VPS
 
