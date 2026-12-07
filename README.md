@@ -8,9 +8,15 @@
 
 Migrate Linux applications and data between VPS or cloud servers you administer. Server Cloner is free, runs on your computer, and guides you through SSH checks, a two-pass transfer, and cutover.
 
-**[Download ZIP](https://github.com/smallcornerlabs/ServerCloner/releases/latest/download/server-cloner-local.zip)** · **[Quick start](#quick-start)** · **[Try demo](#try-demo)** · **[Benchmark](#ssh-and-preflight-benchmark)**
+**[Download ZIP](https://github.com/smallcornerlabs/ServerCloner/releases/latest/download/server-cloner-local.zip)** · **[Quick start](#quick-start)** · **[Watch video](#linux-vps-migration-demo)** · **[Try demo](#try-demo)** · **[Benchmark](#ssh-and-preflight-benchmark)**
 
 **Official website** · <https://smallcornerlabs.com/server-cloner>
+
+## Linux VPS migration demo
+
+Watch the 1-minute English walkthrough to see how Server Cloner checks both servers over SSH, lets you choose which files and data to move, and helps verify the new server before you switch DNS.
+
+https://github.com/user-attachments/assets/6d114399-3f32-41c0-b8c1-e6f31f19291e
 
 ## Quick start
 
