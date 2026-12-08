@@ -24,7 +24,7 @@ const osVersion = (name) => dexec(name, '. /etc/os-release && echo $VERSION_ID')
 describe('integration (d): upgrade 22.04 -> 24.04, no docker', { skip, timeout: LONGER }, () => {
   const SRC = cname('d-src');
   const DST = cname('d-dst');
-  let migrate; let source; let target;
+  let migrate; let source; let target; let dstHadAptRotate;
   const sink = logSink('d');
   const results = [];
 
@@ -55,8 +55,14 @@ describe('integration (d): upgrade 22.04 -> 24.04, no docker', { skip, timeout: 
       echo shop-ok > /var/www/shop/index.html
       printf 'server {\\n  listen 8081;\\n  listen 80;\\n  server_name shop.example.com;\\n  root /var/www/shop;\\n}\\n' > /etc/nginx/sites-available/shop
       ln -s /etc/nginx/sites-available/shop /etc/nginx/sites-enabled/shop
+      mkdir -p /etc/cron.daily /etc/logrotate.d
+      printf '#!/bin/sh\\necho backup\\n' > /etc/cron.daily/sc-backup && chmod 755 /etc/cron.daily/sc-backup
+      printf '/var/log/app.log {\\n  daily\\n}\\n' > /etc/logrotate.d/sc-app
+      echo '17 3 * * * root /bin/true # sc-crontab' >> /etc/crontab
+      [ ! -f /etc/logrotate.d/apt ] || echo '# sc-old-release' >> /etc/logrotate.d/apt
     `);
     dexec(DST, 'echo keep > /var/tmp/dst-sentinel');
+    dstHadAptRotate = !!dtry(DST, 'test -f /etc/logrotate.d/apt && echo yes');
     for (const s of ['nginx', 'mysql', 'postgresql', 'redis']) await ensureService(SRC, s);
     dexec(SRC, `
       set -e
@@ -189,6 +195,14 @@ SQL
     assert.equal(dexec(DST, 'id -u alice'), '1500');
     assert.equal(dexec(DST, 'stat -c "%U %G %a" /home/alice/notes.txt'), 'alice alice 600');
     assert.equal(dexec(DST, 'grep "^alice:" /etc/shadow | cut -d: -f2'), dexec(SRC, 'grep "^alice:" /etc/shadow | cut -d: -f2'));
+  });
+
+  test('user cron + logrotate config copied, package files keep the new release version', () => {
+    assert.match(dexec(DST, 'cat /etc/cron.daily/sc-backup'), /echo backup/);
+    assert.ok(dtry(DST, 'test -x /etc/cron.daily/sc-backup && echo yes'), 'cron script lost its exec bit');
+    assert.match(dexec(DST, 'cat /etc/logrotate.d/sc-app'), /daily/);
+    assert.match(dexec(DST, 'cat /etc/crontab'), /sc-crontab/);
+    if (dstHadAptRotate) assert.ok(!dexec(DST, 'cat /etc/logrotate.d/apt').includes('sc-old-release'), 'old package logrotate file overwrote the new one');
   });
 
   test('source IP replaced by target IP', () => {

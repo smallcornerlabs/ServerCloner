@@ -4,8 +4,9 @@ import { createWriteStream, mkdirSync } from 'node:fs';
 import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { preflight, sync, rollbackSource, connectCheck, scanDirs, validateSelPaths } from './lib/migrate.js';
+import { preflight, sync, rollbackSource, connectCheck, scanDirs, validateSelPaths, attachJob, JOB_ID } from './lib/migrate.js';
 import { normExtraPath } from './lib/upgrade.js';
+import { dnsCheck, validDnsCheck } from './lib/dns-check.js';
 
 const MAX_BODY = 1024 * 1024;
 const INDEX = new URL('./public/index.html', import.meta.url);
@@ -187,6 +188,20 @@ export function createServer({ logDir = process.env.SERVER_CLONER_LOG_DIR || joi
       const bwlimit = validBwlimit(b.bwlimit), sel = validSel(b);
       startJob(b.phase === 'initial' ? 'Clone' : 'Cutover', [source, target],
         (log) => sync({ source, target, phase: b.phase, replaceIp, expectedFingerprints, mode, extraPaths, bwlimit, ...sel }, log));
+    },
+    // Public DNS + HTTPS check after the user switched DNS: no SSH, no credentials.
+    '/api/dns-check': (b) => {
+      let input;
+      try { input = validDnsCheck(b); } catch (e) { throw new HttpError(400, e.message); }
+      startJob('DnsCheck', [], (log) => dnsCheck(input, { log }));
+    },
+    // Resume watching an rsync job still running on the target (reported by connect-check as runningJobs).
+    '/api/attach': (b) => {
+      const source = validCred(b.source, 'source'), target = validCred(b.target, 'target');
+      const f = b.expectedFingerprints; // target required; source optional (the target may switch to it mid-rsync)
+      const expectedFingerprints = validFps(f, f?.source === undefined ? ['target'] : ['source', 'target'], true);
+      if (typeof b.id !== 'string' || b.id.length > 100 || !JOB_ID.test(b.id)) throw new HttpError(400, 'id không hợp lệ');
+      startJob('Attach', [source, target], (log) => attachJob({ source, target, expectedFingerprints, id: b.id }, log));
     },
     '/api/rollback': (b) => {
       const source = validCred(b.source, 'source');

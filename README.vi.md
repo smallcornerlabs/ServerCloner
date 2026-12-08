@@ -12,6 +12,14 @@ Chuyển ứng dụng và dữ liệu Linux giữa các VPS hoặc máy chủ Cl
 
 **Trang chính thức** · <https://smallcornerlabs.com/vi/server-cloner>
 
+## Có gì mới trong v1.3.0
+
+- Chế độ nâng cấp chuyển thêm cấu hình cron, logrotate, Supervisor, fail2ban và UFW. Preflight nhắc kiểm tra các mục cần xử lý thủ công, gồm luật UFW có thể chặn SSH sau khi khởi động lại.
+- Nếu mất kết nối, mở lại app để theo dõi tiến độ và nhật ký của job rsync còn chạy trên máy đích. Khi job hoàn tất, chạy lại Clone hoặc Cutover để hoàn thành các bước tiếp theo.
+- Sau khi đổi DNS, kiểm tra bản ghi A và HTTPS ngay trong app. Với tên miền qua proxy CDN, HTTPS có thể xác nhận website đang phản hồi. Hãy kiểm tra riêng máy chủ gốc mới.
+
+Xem [ghi chú phát hành đầy đủ](https://github.com/smallcornerlabs/ServerCloner/releases/tag/v1.3.0).
+
 ## Bắt đầu nhanh
 
 1. Cài [Node.js 24 LTS trở lên](https://nodejs.org/en/download/). Trên Windows hoặc macOS, dùng bộ cài chính thức. Trên Linux, có thể dùng `nvm install 24` sau khi cài [nvm](https://github.com/nvm-sh/nvm#installing-and-updating).

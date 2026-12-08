@@ -17,7 +17,9 @@ import * as M from '../lib/migrate.js';
 import { createServer } from '../server.js';
 import {
   UPGRADE_PATHS, versionGte, canUpgrade, parseShowManual, buildDumpCmds, buildRestoreCmds,
+  KEEP_NEW, planInstall, configWarnings, CONFIG_AUDIT_SH, TZ_SH,
 } from '../lib/upgrade.js';
+import { dnsCheck, validDnsCheck } from '../lib/dns-check.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 // Job logs of servers created by these tests go here, never into ~/.server-cloner/logs.
@@ -307,6 +309,79 @@ describe('waitDetached', { timeout: 15_000 }, () => {
     const t0 = Date.now();
     await assert.rejects(M.waitDetached(getConn, 'a5', () => {}, { pollMs: 5, reconnectForMs: 50 }));
     assert.ok(Date.now() - t0 < 5000, `took ${Date.now() - t0}ms`);
+  });
+});
+
+// ---------- resume watching a job left running on the target ----------
+
+describe('parseRunningJobs', () => {
+  const b64 = (s) => Buffer.from(s).toString('base64');
+  test('id, startedAt, last 5 non-progress lines (capped); bad ids / junk ignored', () => {
+    const log = `$ rsync -aAXHx a b\nl1\n  1,234  5%  10.00MB/s  0:01:00\rl2\nl3\nl4\nl5\n${'x'.repeat(500)}\n  2,234  9%  10.00MB/s  0:00:50`;
+    const out = M.parseRunningJobs(`JOB rsync-1-1 1700000000 ${b64(log)}\nJOB ../x 1700000000 ${b64('a')}\nnoise\nJOB empty-1 1700000001 \n`);
+    assert.deepEqual(out.map((j) => j.id), ['rsync-1-1', 'empty-1']);
+    assert.equal(out[0].startedAt, '2023-11-14T22:13:20.000Z');
+    assert.deepEqual(out[0].tail, ['l2', 'l3', 'l4', 'l5', 'x'.repeat(300)]);
+    assert.deepEqual(out[1].tail, []);
+  });
+  test('no jobs -> []', () => {
+    assert.deepEqual(M.parseRunningJobs(''), []);
+    assert.deepEqual(M.parseRunningJobs(undefined), []);
+  });
+
+  // Run the real script locally against a temp dir; `stat -c` (GNU) is shimmed for macOS.
+  test('RUNNING_JOBS_SH lists only live jobs without rc', async () => {
+    const dir = mkdtempSync(join(tmpdir(), 'sc-jobs-'));
+    after(() => rmSync(dir, { recursive: true, force: true }));
+    const run = join(dir, 'run'), bin = join(dir, 'bin');
+    execFileSync('/bin/mkdir', ['-p', run, bin]);
+    writeFileSync(join(bin, 'stat'), '#!/bin/sh\necho 1700000000\n');
+    chmodSync(join(bin, 'stat'), 0o755);
+    const dead = spawn('true');
+    await new Promise((r) => dead.on('exit', r));
+    const files = {
+      'job-live.pid': `${process.pid}\n`, 'job-live.log': 'hello\nworld\n',
+      'job-done.pid': `${process.pid}\n`, 'job-done.log': 'x\n', 'job-done.rc': '0\n',
+      'job-dead.pid': `${dead.pid}\n`, 'job-dead.log': 'x\n',
+      'job-junk.pid': 'abc\n',
+    };
+    for (const [f, c] of Object.entries(files)) writeFileSync(join(run, f), c);
+    const out = execFileSync('/bin/sh', ['-c', M.RUNNING_JOBS_SH.split('/run/sync-clouds').join(run)],
+      { env: { ...process.env, PATH: `${bin}:${process.env.PATH}` }, encoding: 'utf8' });
+    const jobs = M.parseRunningJobs(out);
+    assert.deepEqual(jobs.map((j) => j.id), ['live'], out);
+    assert.deepEqual(jobs[0].tail, ['hello', 'world']);
+  });
+});
+
+describe('followJob', () => {
+  // fakeRemote plus an answer for followJob's "does the job exist" probe.
+  const withProbe = (conn, answer) => ({ ...conn, exec: (cmd) => (cmd.startsWith('if [ -f') ? { code: 0, stdout: `${answer}\n`, stderr: '' } : conn.exec(cmd)) });
+  test('follows a running job to rc 0, logs its lines and the next step', async () => {
+    const conn = withProbe(fakeRemote('f1', [{ log: 'one-line\ntwo-line\n', rc: '0' }]).conn(), 'RUN');
+    const logs = [];
+    assert.deepEqual(await M.followJob(async () => conn, 'f1', (l) => logs.push(String(l))), { id: 'f1', rc: 0 });
+    for (const s of ['one-line', 'two-line', 'Tiếp tục theo dõi', 'Clone/Cutover lại']) assert.equal(count(logs, s), 1, `${s}: ${JSON.stringify(logs)}`);
+  });
+  test('long log: starts 64 KiB before its end', async () => {
+    const conn = withProbe(fakeRemote('f5', [{ log: `old-line\n${'.'.repeat(65536 - 9)}\nnew-line\n`, rc: '0' }]).conn(), `RUN\n${9 + 65536 + 9}`);
+    const logs = [];
+    await M.followJob(async () => conn, 'f5', (l) => logs.push(String(l)));
+    assert.equal(count(logs, 'old-line'), 0, JSON.stringify(logs.map((l) => l.slice(0, 40))));
+    assert.equal(count(logs, 'new-line'), 1);
+  });
+  test('rc 24 is ok like rsync(); other rc throws, still logs the next step', async () => {
+    const c24 = withProbe(fakeRemote('f2', [{ rc: '24' }]).conn(), 'RUN');
+    assert.equal((await M.followJob(async () => c24, 'f2', () => {})).rc, 24);
+    const c23 = withProbe(fakeRemote('f3', [{ log: 'boom\n', rc: '23' }]).conn(), 'DONE');
+    const logs = [];
+    await assert.rejects(M.followJob(async () => c23, 'f3', (l) => logs.push(String(l))), /exit 23.*boom/);
+    assert.equal(count(logs, 'Clone/Cutover lại'), 1, JSON.stringify(logs));
+  });
+  test('missing job -> clear error, nothing followed', async () => {
+    const conn = withProbe(fakeRemote('f4', []).conn(), 'NONE');
+    await assert.rejects(M.followJob(async () => conn, 'f4', () => {}), /Không thấy job f4/);
+    await assert.rejects(M.followJob(async () => conn, '../x', () => {}), /job id không hợp lệ/);
   });
 });
 
@@ -622,6 +697,98 @@ describe('UPGRADE_PATHS', () => {
       '/etc/systemd/system', '/etc/docker', '/var/lib/docker', '/var/lib/redis']) {
       assert.ok(UPGRADE_PATHS.includes(p), `missing ${p}`);
     }
+  });
+});
+
+describe('upgrade config paths (cron, logrotate, supervisor, fail2ban, ufw)', () => {
+  test('copied in upgrade mode; every KEEP_NEW dir is an UPGRADE_PATHS entry', () => {
+    for (const p of ['/etc/crontab', '/etc/cron.hourly', '/etc/cron.daily', '/etc/cron.weekly', '/etc/cron.monthly',
+      '/etc/logrotate.d', '/etc/supervisor', '/etc/ufw', '/etc/fail2ban']) assert.ok(UPGRADE_PATHS.includes(p), `missing ${p}`);
+    for (const p of KEEP_NEW) assert.ok(UPGRADE_PATHS.includes(p), p);
+  });
+  test('ufw rule files + ufw.conf are copied over, after the --ignore-existing /etc/ufw pass', () => {
+    for (const f of ['/etc/ufw/user.rules', '/etc/ufw/user6.rules', '/etc/ufw/ufw.conf']) {
+      assert.ok(UPGRADE_PATHS.indexOf(f) > UPGRADE_PATHS.indexOf('/etc/ufw'), f);
+      const r = M.pathRule({ path: f, kind: 'f' }, []);
+      assert.equal(r.root, '/etc/ufw');
+      assert.deepEqual(r.rules, [`+ /${f.split('/').pop()}`, '- *']);
+      assert.ok(!r.ignoreExisting, f);
+    }
+  });
+  test('pathRule: package dirs only take user-added files; /etc/crontab is a single file', () => {
+    for (const p of ['/etc/cron.daily', '/etc/logrotate.d', '/etc/ufw', '/etc/fail2ban', '/etc/supervisor']) {
+      const r = M.pathRule({ path: p, kind: 'd' }, []);
+      assert.equal(r.ignoreExisting, true, p);
+      assert.equal(r.del, false, p);
+    }
+    assert.equal(M.pathRule({ path: '/etc/nginx', kind: 'd' }, []).ignoreExisting, false);
+    assert.deepEqual(M.pathRule({ path: '/etc/crontab', kind: 'f' }, []), { root: '/etc', rules: ['+ /crontab', '- *'], del: false, numericIds: false });
+  });
+  test('buildRsyncCmd: --ignore-existing only when asked', () => {
+    const base = { srcHost: '203.0.113.7', keyPath: '/k', excludeFile: '/x' };
+    assert.match(buildRsyncCmd({ ...base, ignoreExisting: true }), / --ignore-existing /);
+    assert.doesNotMatch(buildRsyncCmd(base), /ignore-existing/);
+  });
+  test('planInstall installs ufw/fail2ban/supervisor/cron/logrotate only when the source has them', () => {
+    const inv = { pkgs: ['ufw', 'fail2ban', 'cron', 'bash'], manual: [], docker: null, nodeMajor: '', nodesource: false, pm2: false, mongo: '' };
+    const names = planInstall(inv, { id: 'ubuntu', codename: 'noble' }).stack.map((s) => s.name);
+    for (const p of ['ufw', 'fail2ban', 'cron']) assert.ok(names.includes(p), `${p}: ${names}`);
+    for (const p of ['supervisor', 'logrotate']) assert.ok(!names.includes(p), `${p}: ${names}`);
+  });
+});
+
+describe('configWarnings (upgrade Preflight: config not migrated)', () => {
+  const clean = [
+    'FSTAB LABEL=cloudimg-rootfs / ext4', 'FSTAB LABEL=UEFI /boot/efi vfat',
+    'HOSTS 127.0.0.1 localhost', 'HOSTS 127.0.1.1 web1.example.com web1', 'HOSTS ::1 ip6-localhost ip6-loopback',
+    'HOSTS ff02::1 ip6-allnodes', 'HOSTS ff02::2 ip6-allrouters', 'HOSTNAME web1', 'TZ Etc/UTC',
+  ].join('\n');
+  test('default cloud image -> no warning', () => assert.deepEqual(configWarnings(clean, 'TZ UTC'), []));
+  test('empty / missing output -> no warning', () => {
+    assert.deepEqual(configWarnings('', ''), []);
+    assert.deepEqual(configWarnings(undefined), []);
+  });
+  test('php: lists non-default FPM pools', () => {
+    const w = configWarnings('PHP\nPOOL /etc/php/8.1/fpm/pool.d/www.conf\nPOOL /etc/php/8.1/fpm/pool.d/shop.conf');
+    assert.equal(w.length, 1);
+    assert.match(w[0], /\/etc\/php/);
+    assert.match(w[0], /shop\.conf/);
+    assert.doesNotMatch(w[0], /www\.conf/);
+    assert.equal(configWarnings('PHP').length, 1);
+  });
+  test('fstab extra mounts and active swap, deduped', () => {
+    const w = configWarnings(`${clean}\nFSTAB /dev/vdb1 /data ext4\nFSTAB /swapfile none swap\nSWAP /swapfile\nSWAP /dev/vda3`, 'TZ Etc/UTC');
+    assert.equal(w.length, 1);
+    assert.match(w[0], /fstab/);
+    for (const x of ['/data (ext4)', 'swap /swapfile', 'swap /dev/vda3']) assert.ok(w[0].includes(x), w[0]);
+    assert.equal(w[0].split('swap /swapfile').length, 2, 'swapfile listed once');
+  });
+  test('timezone differs -> both shown; same or target unknown -> nothing', () => {
+    const w = configWarnings('TZ Asia/Ho_Chi_Minh', 'TZ Etc/UTC');
+    assert.equal(w.length, 1);
+    assert.ok(w[0].includes('Asia/Ho_Chi_Minh') && w[0].includes('UTC'), w[0]);
+    assert.deepEqual(configWarnings('TZ', 'TZ Etc/UTC'), []);
+    assert.deepEqual(configWarnings('TZ Asia/Ho_Chi_Minh', ''), []);
+  });
+  test('ufw enabled -> SSH lockout warning, names a non-22 source port', () => {
+    assert.deepEqual(configWarnings(`${clean}\nSSHPORT 2222`, 'TZ UTC'), [], 'ufw off -> nothing');
+    const w = configWarnings(`${clean}\nUFW\nSSHPORT 22`, 'TZ UTC');
+    assert.equal(w.length, 1);
+    assert.match(w[0], /ufw/);
+    assert.doesNotMatch(w[0], /cổng SSH 22/);
+    assert.match(configWarnings(`${clean}\nUFW\nSSHPORT 2222`, 'TZ UTC')[0], /cổng SSH 2222/);
+  });
+  test('custom /etc/hosts lines listed, capped at 5', () => {
+    const extra = Array.from({ length: 7 }, (_, i) => `HOSTS 10.0.0.${i} db${i}.internal`);
+    const w = configWarnings([clean, ...extra].join('\n'), 'TZ UTC');
+    assert.equal(w.length, 1);
+    assert.match(w[0], /7 dòng/);
+    assert.ok(w[0].includes('10.0.0.4 db4.internal') && !w[0].includes('db5.internal'), w[0]);
+    assert.match(w[0], /\(\+2\)/);
+  });
+  test('audit shell is valid sh and only reads', () => {
+    for (const sh of [CONFIG_AUDIT_SH, TZ_SH]) execFileSync('sh', ['-n', '-c', sh]);
+    assert.doesNotMatch(CONFIG_AUDIT_SH, /\b(rm|mv|cp|tee|sed -i|chmod|chown)\b|>\s*\/(?!dev\/null)/);
   });
 });
 
@@ -1067,6 +1234,35 @@ describe('server: connect-check / scan / selection', () => {
   });
 });
 
+describe('server: /api/attach', () => {
+  let server; let port; let cred;
+  const fp = `SHA256:${'A'.repeat(43)}`;
+  before(async () => {
+    server = createServer({ logDir: LOGS });
+    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    port = server.address().port;
+    cred = { host: '127.0.0.1', port: await freePort(), username: 'root', password: 'x' };
+  });
+  after(() => { server.closeAllConnections?.(); server.close(); });
+  const body = (extra) => ({ source: cred, target: cred, id: 'rsync-1-1', expectedFingerprints: { source: fp, target: fp }, ...extra });
+
+  test('validates credentials, fingerprints and job id', async () => {
+    for (const extra of [{ target: undefined }, { expectedFingerprints: undefined }, { expectedFingerprints: { source: fp } }, { expectedFingerprints: { target: fp, source: 'x' } },
+      { id: undefined }, { id: '' }, { id: '../x' }, { id: 'a;b' }, { id: 'a b' }, { id: 7 }, { id: 'a'.repeat(101) }]) {
+      assert.equal((await postJson(port, '/api/attach', body(extra))).status, 400, JSON.stringify(extra));
+    }
+  });
+  test('valid body -> 202, unreachable target -> error event', async () => {
+    const sse = readSse(port);
+    await new Promise((r) => setTimeout(r, 200));
+    const r = await postJson(port, '/api/attach', body());
+    assert.equal(r.status, 202, r.text);
+    const fin = (await sse).split('\n').filter((l) => l.startsWith('data: ')).map((l) => JSON.parse(l.slice(6))).find((e) => e.type === 'done' || e.type === 'error');
+    assert.equal(fin?.type, 'error');
+    assert.equal(fin?.job, 'Attach');
+  });
+});
+
 test('classifyDirs: network share is optional, not selected, in both modes', () => {
   for (const mode of ['same', 'upgrade']) {
     const [d] = M.classifyDirs([{ path: '/mnt/nas', bytes: null, mount: true, net: true }], { mode });
@@ -1076,4 +1272,110 @@ test('classifyDirs: network share is optional, not selected, in both modes', () 
   }
   const [local] = M.classifyDirs([{ path: '/mnt/uploads', bytes: 1, mount: true }], { mode: 'same' });
   assert.equal(local.selected, true);
+});
+
+// ---------- DNS check after switch (public DNS + HTTPS from the local machine) ----------
+
+describe('dnsCheck', () => {
+  const SRC = '203.0.113.10', DST = '198.51.100.20';
+  const fake = (dns, http) => ({
+    resolve4: async (d) => { const v = dns[d]; if (v instanceof Error) throw v; return v; },
+    fetch: async (url, opts) => {
+      assert.equal(opts.redirect, 'manual');
+      assert.ok(opts.signal instanceof AbortSignal);
+      const v = http[new URL(url).hostname];
+      if (v instanceof Error) throw v;
+      return { status: v, body: null };
+    },
+  });
+  const one = async (dns, https, baseline = null) => (await dnsCheck({ domains: ['a.example.com'], sourceIp: SRC, targetIp: DST, baseline },
+    fake({ 'a.example.com': dns }, { 'a.example.com': https }))).results[0];
+
+  test('switched: A record = target, HTTPS matches baseline -> ok', async () => {
+    const r = await dnsCheck({ domains: ['a.example.com'], sourceIp: SRC, targetIp: DST, baseline: { 'a.example.com': { https: 200 } } },
+      fake({ 'a.example.com': [DST] }, { 'a.example.com': 200 }));
+    assert.deepEqual(r, { ok: true, results: [{ domain: 'a.example.com', dns: 'target', addresses: [DST], https: 200, expected: 200, ok: true, hint: null }] });
+  });
+  test('not switched: A record still source -> ttl hint', async () => {
+    const r = await one([SRC], 200);
+    assert.equal(r.dns, 'source'); assert.equal(r.ok, false); assert.equal(r.hint, 'ttl');
+  });
+  test('both IPs still listed -> mixed', async () => {
+    const r = await one([DST, SRC], 200);
+    assert.equal(r.dns, 'target'); assert.equal(r.ok, false); assert.equal(r.hint, 'mixed');
+  });
+  test('proxied + 526 -> other, proxy_tls hint', async () => {
+    const r = await one(['104.16.0.1'], 526);
+    assert.equal(r.dns, 'other'); assert.equal(r.https, 526); assert.equal(r.ok, false); assert.equal(r.hint, 'proxy_tls');
+  });
+  test('proxied + 200 -> ok with proxy hint (DNS alone cannot confirm)', async () => {
+    const r = await one(['104.16.0.1'], 200);
+    assert.equal(r.ok, true); assert.equal(r.hint, 'proxy');
+    const all = await dnsCheck({ domains: ['a.example.com'], sourceIp: SRC, targetIp: DST }, fake(['104.16.0.1'], 200));
+    assert.equal(all.ok, false, 'overall ok needs DNS to confirm the switch');
+  });
+  test('TLS error on direct domain -> cert hint', async () => {
+    const r = await one([DST], Object.assign(new TypeError('fetch failed'), { cause: { code: 'CERT_HAS_EXPIRED' } }));
+    assert.equal(r.https, 'CERT_HAS_EXPIRED'); assert.equal(r.ok, false); assert.equal(r.hint, 'cert');
+  });
+  test('fetch timeout / connection error -> conn hint', async () => {
+    const t1 = await one([DST], new DOMException('timed out', 'TimeoutError'));
+    assert.equal(t1.https, 'timeout'); assert.equal(t1.hint, 'conn'); assert.equal(t1.ok, false);
+    const t2 = await one([DST], Object.assign(new TypeError('fetch failed'), { cause: { code: 'ECONNREFUSED' } }));
+    assert.equal(t2.https, 'ECONNREFUSED'); assert.equal(t2.hint, 'conn');
+  });
+  test('baseline mismatch -> mismatch; without baseline any code < 500 is ok', async () => {
+    const r = await one([DST], 404, { 'a.example.com': { https: 200 } });
+    assert.equal(r.expected, 200); assert.equal(r.ok, false); assert.equal(r.hint, 'mismatch');
+    assert.equal((await one([DST], 404)).ok, true);
+    assert.equal((await one([DST], 502)).hint, 'server_error');
+  });
+  test('resolve error -> dns error, resolve hint', async () => {
+    const r = await one(Object.assign(new Error('queryA ENOTFOUND'), { code: 'ENOTFOUND' }), 200);
+    assert.equal(r.dns, 'error'); assert.deepEqual(r.addresses, ['ENOTFOUND']); assert.equal(r.hint, 'resolve'); assert.equal(r.ok, false);
+  });
+  test('keeps order, caps at 20, overall ok is the AND', async () => {
+    const domains = Array.from({ length: 25 }, (_, i) => `d${i}.example.com`);
+    const dns = Object.fromEntries(domains.map((d, i) => [d, [i === 3 ? SRC : DST]]));
+    const http = Object.fromEntries(domains.map((d) => [d, 200]));
+    const r = await dnsCheck({ domains, sourceIp: SRC, targetIp: DST }, fake(dns, http));
+    assert.equal(r.results.length, 20);
+    assert.deepEqual(r.results.map((x) => x.domain), domains.slice(0, 20));
+    assert.equal(r.ok, false);
+  });
+});
+
+describe('validDnsCheck', () => {
+  const ok = { domains: ['Shop.Example.com', 'shop.example.com'], targetIp: '198.51.100.20' };
+  test('normalizes valid input', () => {
+    assert.deepEqual(validDnsCheck({ ...ok, sourceIp: '', baseline: { 'shop.example.com': { https: null } } }),
+      { domains: ['shop.example.com'], targetIp: '198.51.100.20', sourceIp: null, baseline: { 'shop.example.com': { https: null } } });
+  });
+  const bad = {
+    'domains missing': { targetIp: '198.51.100.20' },
+    'domains empty': { ...ok, domains: [] },
+    'more than 20': { ...ok, domains: Array.from({ length: 21 }, (_, i) => `d${i}.example.com`) },
+    'bad hostname': { ...ok, domains: ['a b.com'] },
+    'url not hostname': { ...ok, domains: ['https://x.com/'] },
+    'non-string domain': { ...ok, domains: [42] },
+    'bad targetIp': { ...ok, targetIp: 'x.example.com' },
+    'missing targetIp': { domains: ok.domains },
+    'bad sourceIp': { ...ok, sourceIp: '1.2.3' },
+    'baseline array': { ...ok, baseline: [] },
+    'baseline unlisted domain': { ...ok, baseline: { 'evil.example.com': { https: 200 } } },
+    'baseline string code': { ...ok, baseline: { 'shop.example.com': { https: '200' } } },
+    'baseline out of range': { ...ok, baseline: { 'shop.example.com': { https: 999 } } },
+    'baseline extra key': { ...ok, baseline: { 'shop.example.com': { https: 200, x: 1 } } },
+  };
+  for (const [what, b] of Object.entries(bad)) test(`rejects ${what}`, () => assert.throws(() => validDnsCheck(b)));
+
+  test('POST /api/dns-check rejects a bad body with 400', async () => {
+    const server = createServer({ logDir: LOGS });
+    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    try {
+      for (const b of [bad['baseline unlisted domain'], bad['bad targetIp'], bad['more than 20']]) {
+        assert.equal((await postJson(server.address().port, '/api/dns-check', b)).status, 400);
+      }
+    } finally { server.closeAllConnections?.(); server.close(); }
+  });
 });

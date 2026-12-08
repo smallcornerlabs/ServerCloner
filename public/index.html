@@ -1,5 +1,5 @@
 <!doctype html>
-<html lang="en" data-theme="dark">
+<html lang="vi" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -190,7 +190,8 @@ pre.code { margin:10px 0 0; padding:12px; max-height:280px; overflow:auto; borde
 .kv dt { padding-right:12px; color:var(--muted); font-size:13.5px; }
 .kv dd code { display:inline-block; margin:0 4px 4px 0; }
 @media (max-width:560px) { .kv { grid-template-columns:1fr; } .kv dd { border-top:0; padding-top:0; } }
-.tw { overflow-x:auto; }
+.tw { overflow-x:auto; position:relative; } /* relative: absolute .sr text inside must not escape the scroll box */
+.nw { white-space:nowrap; overflow-wrap:normal; }
 table { width:100%; border-collapse:collapse; font-size:13.5px; }
 th, td { text-align:left; padding:9px 10px; border-bottom:1px solid var(--line); vertical-align:top; overflow-wrap:anywhere; }
 th { color:var(--muted); font-weight:600; font-size:12.5px; }
@@ -461,8 +462,8 @@ tr:last-child > td { border-bottom:0; }
       <div id="status" class="pill idle" role="status" aria-live="polite"></div>
       <div class="ctrls">
         <div class="seg" role="group" data-i18n-aria="lang_group">
-          <button type="button" data-lang="en" aria-pressed="true" lang="en">EN</button>
-          <button type="button" data-lang="vi" aria-pressed="false" lang="vi">VI</button>
+          <button type="button" data-lang="vi" aria-pressed="true" lang="vi">VI</button>
+          <button type="button" data-lang="en" aria-pressed="false" lang="en">EN</button>
         </div>
         <button id="themeBtn" type="button" class="icon-btn"><svg class="ic"><use href="#i-sun"/></svg></button>
       </div>
@@ -536,6 +537,7 @@ tr:last-child > td { border-bottom:0; }
               <button id="btnConnect" type="button" class="btn"><svg class="ic"><use href="#i-link"/></svg><span data-i18n="btn_connect"></span></button>
             </div>
             <div id="connectOut"></div>
+            <div id="progAttach"></div>
             <div class="step-next"><button type="button" class="btn ghost" data-next="2"><span data-i18n="next"></span><svg class="ic"><use href="#i-arrow"/></svg></button></div>
           </div>
         </section>
@@ -698,6 +700,12 @@ const I18N = {
     c_bad: 'Có kiểm tra chưa đạt — xem chi tiết bên dưới.',
     c_passed: 'Tất cả kiểm tra đạt ({n})',
     c_passed_some: '{n} kiểm tra đạt',
+    aj_job: 'Theo dõi rsync',
+    aj_h: 'VPS đích đang có job rsync chạy từ {time}',
+    aj_d: 'Có thể app đã bị đóng giữa lúc Clone/Cutover — rsync vẫn chạy tiếp trên VPS đích. Bấm “Tiếp tục theo dõi” để xem log và tiến độ. Lưu ý: bấm Clone/Cutover sẽ <b>dừng</b> job này rồi chạy lại (rsync chỉ copy phần chênh lệch).',
+    aj_tail: 'Log gần nhất',
+    btn_attach: 'Tiếp tục theo dõi',
+    aj_done: 'Job rsync <code>{id}</code> đã xong (exit {rc}). Các bước còn lại của Clone/Cutover (reboot, kiểm tra, dọn key SSH tạm…) chưa chạy — bấm Clone/Cutover lại, rsync chỉ copy phần chênh lệch.',
     sum_connect: 'Kết nối OK · {lat} · {bw}',
     sum_hints: '{n} gợi ý',
     sum_connect_bad: 'Kết nối chưa đạt',
@@ -765,6 +773,21 @@ const I18N = {
     dns_ip: 'IP VPS mới',
     dns_domains: 'Tên miền cần đổi',
     sum_dns: 'Đổi A record → {host}',
+    dc_btn: 'Kiểm tra sau khi đổi DNS', dc_h: 'Kiểm tra DNS',
+    dc_d: 'Máy bạn tra DNS công khai và gọi HTTPS tới từng tên miền — không dùng SSH hay mật khẩu. DNS có thể mất vài phút đến vài giờ để cập nhật.',
+    dc_ok: 'Mọi tên miền đã trỏ sang VPS mới và HTTPS trả đúng mã.', dc_bad: 'Chưa xác nhận được mọi tên miền — xem gợi ý bên dưới.',
+    th_dns: 'DNS', th_https: 'HTTPS', th_ok: 'Kết quả',
+    dc_target: 'VPS mới', dc_source: 'Vẫn VPS cũ', dc_other: 'IP khác (proxy/CDN?)', dc_error: 'Lỗi tra DNS',
+    dc_exp: 'VPS cũ: {code}',
+    dh_ttl: 'DNS vẫn trả IP VPS cũ: kiểm tra lại A record, hoặc chờ hết TTL rồi thử lại.',
+    dh_resolve: 'Không tra được A record: kiểm tra tên miền còn record A tại nhà cung cấp DNS.',
+    dh_proxy_tls: 'Proxy/CDN trả lỗi 52x: proxy có thể chưa hoàn tất kết nối TLS tới VPS mới. Kiểm tra chứng chỉ trên VPS mới (đã chuyển /etc/letsencrypt, web server đã reload) và chế độ SSL của proxy.',
+    dh_cert: 'Lỗi chứng chỉ TLS: kiểm tra chứng chỉ trên VPS mới (đã chuyển /etc/letsencrypt, còn hạn, đúng tên miền) và reload web server.',
+    dh_conn: 'Không kết nối HTTPS được: kiểm tra web server trên VPS mới đang chạy và firewall mở cổng 443.',
+    dh_mismatch: 'HTTPS trả mã khác VPS cũ trước Cutover: kiểm tra app và cấu hình web server trên VPS mới.',
+    dh_server_error: 'Trang trả lỗi 5xx: xem log web server / app trên VPS mới.',
+    dh_proxy: 'Tên miền trỏ tới IP khác (có thể là proxy/CDN): DNS không xác nhận được, hãy kiểm tra IP origin trong proxy đã là IP VPS mới.',
+    dh_mixed: 'DNS trả cả IP mới lẫn IP cũ: xoá A record trỏ về VPS cũ.',
     copy: 'Sao chép', copied: 'Đã chép',
     rb_h: 'Rollback',
     btn_rb: 'Rollback (khởi động lại VPS cũ)',
@@ -893,6 +916,12 @@ const I18N = {
     c_bad: 'Some checks failed — see the details below.',
     c_passed: 'All checks passed ({n})',
     c_passed_some: '{n} checks passed',
+    aj_job: 'Rsync watch',
+    aj_h: 'The new VPS has an rsync job running since {time}',
+    aj_d: 'The app was probably closed during Clone/Cutover — rsync kept running on the new VPS. Press “Resume watching” to follow its log and progress. Note: pressing Clone/Cutover will <b>stop</b> this job and run it again (rsync only copies the delta).',
+    aj_tail: 'Latest log lines',
+    btn_attach: 'Resume watching',
+    aj_done: 'Rsync job <code>{id}</code> finished (exit {rc}). The remaining Clone/Cutover steps (reboot, verify, temporary SSH key cleanup…) did not run — press Clone/Cutover again; rsync only copies the delta.',
     sum_connect: 'Connection OK · {lat} · {bw}',
     sum_hints: '{n} hint(s)',
     sum_connect_bad: 'Connection check failed',
@@ -960,6 +989,21 @@ const I18N = {
     dns_ip: 'New VPS IP',
     dns_domains: 'Domains to update',
     sum_dns: 'Point A records → {host}',
+    dc_btn: 'Check after DNS switch', dc_h: 'DNS check',
+    dc_d: 'Your computer looks up public DNS and makes an HTTPS request to each domain — no SSH or passwords. DNS can take minutes to hours to update.',
+    dc_ok: 'Every domain points to the new VPS and HTTPS returns the expected code.', dc_bad: 'Not every domain is confirmed yet — see the hints below.',
+    th_dns: 'DNS', th_https: 'HTTPS', th_ok: 'Result',
+    dc_target: 'New VPS', dc_source: 'Still old VPS', dc_other: 'Other IP (proxy/CDN?)', dc_error: 'DNS lookup failed',
+    dc_exp: 'Old VPS: {code}',
+    dh_ttl: 'DNS still returns the old VPS IP: check the A record, or wait for the TTL to expire and try again.',
+    dh_resolve: 'No A record could be resolved: check the domain still has an A record at your DNS provider.',
+    dh_proxy_tls: 'The proxy/CDN returned a 52x error: it may not be able to complete TLS with the new VPS. Check the certificate on the new VPS (/etc/letsencrypt migrated, web server reloaded) and the proxy\'s SSL mode.',
+    dh_cert: 'TLS certificate error: check the certificate on the new VPS (/etc/letsencrypt migrated, not expired, matching the domain) and reload the web server.',
+    dh_conn: 'HTTPS connection failed: check the web server is running on the new VPS and the firewall allows port 443.',
+    dh_mismatch: 'HTTPS returns a different code than the old VPS did before Cutover: check the app and web server config on the new VPS.',
+    dh_server_error: 'The site returns a 5xx error: check the web server / app logs on the new VPS.',
+    dh_proxy: 'The domain points to another IP (maybe a proxy/CDN): DNS cannot confirm the switch, so check the origin IP in the proxy is the new VPS IP.',
+    dh_mixed: 'DNS returns both the new and the old IP: remove the A record pointing to the old VPS.',
     copy: 'Copy', copied: 'Copied',
     rb_h: 'Rollback',
     btn_rb: 'Rollback (restart old VPS)',
@@ -1031,7 +1075,7 @@ const I18N = {
 
 let lang = (() => {
   try { const s = localStorage.getItem('lang'); if (s === 'vi' || s === 'en') return s; } catch {}
-  return 'en';
+  return /^vi/i.test(navigator.language || '') ? 'vi' : 'en';
 })();
 // Dictionary strings are trusted markup; callers escape every value passed in `v`.
 const t = (k, v = {}) => (I18N[lang][k] ?? I18N.en[k] ?? k).replace(/\{(\w+)\}/g, (m, x) => (x in v ? v[x] : m));
@@ -1064,12 +1108,12 @@ const STEPS = ['s1', 's2', 's3', 's4', 's5', 's6', 's7'];
 const JOB_STEP = { Connect: 2, Preflight: 3, Scan: 4, Clone: 5, Cutover: 6, Rollback: 7 };
 const STEP_JOB = { 2: 'Connect', 3: 'Preflight', 4: 'Scan', 5: 'Clone', 6: 'Cutover', 7: 'Rollback' };
 const JOB_BTN = { Connect: 'btnConnect', Preflight: 'btnPreflight', Scan: 'btnScan', Clone: 'btnClone', Cutover: 'btnCutover', Rollback: 'btnRollback' };
-const JOB_LABEL = { Connect: 's2', Preflight: 's3', Scan: 's4', Clone: 's5', Cutover: 's6', Rollback: 'rb_h' };
+const JOB_LABEL = { Connect: 's2', Preflight: 's3', Scan: 's4', Clone: 's5', Cutover: 's6', Rollback: 'rb_h', DnsCheck: 'dc_h', Attach: 'aj_job' };
 const jobName = (j) => (JOB_LABEL[j] ? t(JOB_LABEL[j]) : j ?? '');
 
 const state = {
   busy: false, job: null, open: new Set([1]), cur: 1, lastMsg: null, errors: {}, progress: {},
-  connect: null, passedOpen: false, preflight: null, fpOk: false, replaceIp: false,
+  connect: null, attach: null, passedOpen: false, preflight: null, fpOk: false, replaceIp: false,
   scan: null, scanKey: '', sel: new Map(), tierOpen: {}, tierMore: {},
   clone: null, cloned: false, cutover: null, rollback: false,
 };
@@ -1231,6 +1275,7 @@ function render() {
   const b = state.busy;
   for (const [job, id] of Object.entries(JOB_BTN)) $(id).classList.toggle('loading', b && state.job === job);
   for (const id of ['btnConnect', 'btnPreflight', 'btnScan', 'btnRollback', 'btnClear']) $(id).disabled = b;
+  document.querySelectorAll('[data-attach]').forEach((x) => { x.disabled = b; });
   const cg = cloneGate(), ug = cutGate();
   $('btnClone').disabled = b || cg.some((g) => !g[0]);
   $('btnCutover').disabled = b || ug.some((g) => !g[0]);
@@ -1249,7 +1294,7 @@ const PROG = /^\s*([\d,.]+[KMGT]?)\s+(\d+)%\s+(\S+\/s)\s+(\d+:\d{2}:\d{2})/; // 
 const LOG = { lines: [], paused: false, lastProg: null };
 function appendLog(line, cls) {
   const s = String(line ?? ''), log = $('log'), m = PROG.exec(s);
-  if (m && (state.job === 'Clone' || state.job === 'Cutover')) {
+  if (m && ['Clone', 'Cutover', 'Attach'].includes(state.job)) {
     const raw = m[1];
     state.progress[state.job] = { bytes: /[KMGT]$/.test(raw) ? raw + 'B' : hb(Number(raw.replace(/,/g, ''))), pct: Math.min(100, Number(m[2])), speed: m[3], eta: m[4] };
     renderProgress(state.job);
@@ -1290,7 +1335,8 @@ async function copyText(text, btn) {
 async function start(job, url, body) {
   delete state.errors[job];
   state.busy = true; state.job = job; state.lastMsg = null;
-  if (job === 'Clone' || job === 'Cutover') state.progress[job] = null;
+  if (job === 'Clone' || job === 'Cutover' || job === 'Attach') state.progress[job] = null;
+  if (job === 'Attach') state.attach = null;
   if (job === 'Rollback') state.rollback = false;
   render(); renderJobView(job);
   appendLog(`── ${job} ──`, 'sep');
@@ -1316,8 +1362,8 @@ function needCreds(job, sides) {
 }
 
 function renderJobView(job) {
-  ({ Connect: renderConnect, Preflight: renderReport, Scan: renderScan, Clone: renderClone, Cutover: renderCutover, Rollback: renderDns }[job] || (() => {}))();
-  if (job === 'Clone' || job === 'Cutover') renderProgress(job);
+  ({ Connect: renderConnect, Preflight: renderReport, Scan: renderScan, Clone: renderClone, Cutover: renderCutover, Rollback: renderDns, DnsCheck: renderDns, Attach: renderConnect }[job] || (() => {}))();
+  if (job === 'Clone' || job === 'Cutover' || job === 'Attach') renderProgress(job);
 }
 
 function setScan(r) {
@@ -1341,23 +1387,28 @@ function onFinal(ev) {
     delete state.errors[job];
     state.lastMsg = ['ok', job];
     const r = ev.result;
-    if (job === 'Connect') { state.connect = r; state.passedOpen = false; }
+    if (job === 'Connect') { state.connect = r; state.passedOpen = false; state.attach = null; delete state.errors.Attach; }
+    else if (job === 'Attach') {
+      state.attach = r;
+      if (state.connect?.runningJobs) state.connect.runningJobs = state.connect.runningJobs.filter((j) => j.id !== r?.id);
+    }
     else if (job === 'Scan') setScan(r);
     else if (job === 'Preflight') { state.preflight = r; state.cloned = false; state.fpOk = false; state.replaceIp = false; renderCutover(); }
     else if (job === 'Clone') {
       state.cloned = !!r?.ok; state.clone = r;
       if (r?.ok && state.progress.Clone) state.progress.Clone = { ...state.progress.Clone, pct: 100, eta: '0:00:00' };
     } else if (job === 'Cutover') {
-      state.cutover = r;
+      state.cutover = r; state.dnsCheck = null;
       if (r?.ok && state.progress.Cutover) state.progress.Cutover = { ...state.progress.Cutover, pct: 100, eta: '0:00:00' };
       renderDns();
     } else if (job === 'Rollback') state.rollback = true;
+    else if (job === 'DnsCheck') state.dnsCheck = r;
   }
   const n = JOB_STEP[job];
   if (state.lastMsg?.[0] === 'ok' && statusOf(n) === 'error') state.lastMsg = ['error', job];
   renderJobView(job);
   render();
-  if (ev.type === 'done' && ['Connect', 'Clone', 'Cutover'].includes(job) && statusOf(n) === 'ok') advance(n);
+  if (ev.type === 'done' && ['Connect', 'Clone', 'Cutover'].includes(job) && statusOf(n) === 'ok' && !(job === 'Connect' && ev.result?.runningJobs?.length)) advance(n);
 }
 
 function onEvent(ev) {
@@ -1403,7 +1454,18 @@ function renderConnect() {
     <div class="stats"><div class="stat"><span>${t('c_latency')}</span><b>${lat}</b></div><div class="stat"><span>${t('c_bw')}</span><b>${bw}</b></div></div>
     ${fail.length ? `<ul class="checks">${fail.map(row).join('')}</ul>` : ''}
     ${pass.length ? `<div class="passed"><button type="button" class="disc" data-passed aria-expanded="${open}" aria-controls="passedList">${ic('i-check')}<span>${fail.length ? t('c_passed_some', { n: pass.length }) : t('c_passed', { n: pass.length })}</span>${ic('i-chev', 'chev')}</button><ul class="checks" id="passedList"${open ? '' : ' hidden'}>${pass.map(row).join('')}</ul></div>` : ''}
-    ${c.hints?.length ? `<div class="sec"><h3>${t('c_hints')}</h3>${c.hints.map((h) => callout('info', esc(h))).join('')}</div>` : ''}`);
+    ${c.hints?.length ? `<div class="sec"><h3>${t('c_hints')}</h3>${c.hints.map((h) => callout('info', esc(h))).join('')}</div>` : ''}
+    ${attachHTML(c)}`);
+}
+// rsync jobs still running on the target (app closed mid Clone/Cutover) + result of the last "Resume watching".
+function attachHTML(c) {
+  const when = (iso) => esc(new Date(iso).toLocaleString(lang));
+  const jobs = (c.runningJobs || []).map((j) => callout('warn', `<b>${t('aj_h', { time: when(j.startedAt) })}</b> <code>${esc(j.id)}</code>
+    <div>${t('aj_d')}</div>
+    ${j.tail?.length ? `<details><summary>${t('aj_tail')}</summary><pre class="code">${esc(j.tail.join('\n'))}</pre></details>` : ''}
+    <div class="actions"><button type="button" class="btn sm" data-attach="${esc(j.id)}"${state.busy ? ' disabled' : ''}>${ic('i-terminal')} ${t('btn_attach')}</button></div>`)).join('');
+  const a = state.attach, h = errBox('Attach') + (a ? callout('ok', t('aj_done', { id: esc(a.id), rc: esc(a.rc) })) : '') + jobs;
+  return h ? `<div class="sec">${h}</div>` : '';
 }
 
 function renderReport() {
@@ -1561,9 +1623,29 @@ function renderDns() {
     ? `<div style="display:flex;gap:16px;align-items:center">${illus('ok')}<div><p style="margin:0">${t('cut_dns', { host: esc(host) })}</p><p class="sub" style="margin:6px 0 0">${t('dns_how')}</p></div></div>
       <div class="ipbox"><span class="sub">${t('dns_ip')}</span><code>${esc(host)}</code><button type="button" class="btn sm ghost" data-copy="${esc(host)}">${ic('i-copy')} <span class="lbl">${t('copy')}</span></button></div>
       ${doms.length ? `<p class="sub" style="margin:14px 0 6px">${t('dns_domains')}</p><div class="chips">${doms.map((d) => `<code>${esc(d)}</code>`).join(' ')}</div>` : ''}
+      ${dnsCheckHTML(doms)}
       ${callout('warn', t('cred_note'))}`
     : emptyArt('i-globe', t('dns_wait')));
   setHTML($('rbOut'), state.errors.Rollback ? callout('bad', esc(state.errors.Rollback)) : state.rollback ? callout('ok', t('rb_done')) : '');
+}
+
+// "Check after DNS switch": public DNS + HTTPS from this machine, compared with the Cutover HTTP baseline.
+function dnsCheckBody(doms) {
+  const ips = state.preflight?.ips || {}, base = state.cutover?.verify?.http?.baseline || {};
+  const baseline = Object.fromEntries(doms.filter((d) => base[d]).map((d) => [d, { https: Number(base[d].https) || null }]));
+  return { domains: doms, targetIp: ips.target, sourceIp: ips.source || null, baseline };
+}
+function dnsCheckHTML(doms) {
+  if (!doms.length || !state.preflight?.ips?.target) return '';
+  const run = state.busy && state.job === 'DnsCheck', r = state.dnsCheck;
+  const code = (x) => (typeof x.https === 'number' ? `<span class="badge ${x.ok ? 'ok' : 'warn'}">${esc(x.https)}</span>` : `<span class="t-bad">${esc(x.https)}</span>`)
+    + (x.expected != null ? ` <span class="sub">${t('dc_exp', { code: esc(x.expected) })}</span>` : '');
+  const rows = (r?.results || []).map((x) => `<tr><td class="mono nw">${esc(x.domain)}</td><td>${t('dc_' + x.dns)}<div class="sub mono nw">${x.addresses.map(esc).join('<br>')}</div></td><td>${code(x)}</td><td>${ic(x.ok ? 'i-check' : 'i-alert')}<span class="sr">${x.ok ? 'OK' : '!'}</span></td></tr>`
+    + (x.hint ? `<tr><td colspan="4" class="sub">${t('dh_' + x.hint)}</td></tr>` : '')).join('');
+  return `<div class="sec"><h3>${t('dc_h')}</h3><p class="sub" style="margin:0 0 10px">${t('dc_d')}</p>
+    <button id="btnDnsCheck" type="button" class="btn sm${run ? ' loading' : ''}"${state.busy ? ' disabled' : ''}>${ic('i-search')} ${t('dc_btn')}</button>
+    ${errBox('DnsCheck')}
+    ${r && !run ? `${callout(r.ok ? 'ok' : 'warn', t(r.ok ? 'dc_ok' : 'dc_bad'))}<div class="tw"><table><tr><th>${t('th_domain')}</th><th>${t('th_dns')}</th><th>${t('th_https')}</th><th>${t('th_ok')}</th></tr>${rows}</table></div>` : ''}</div>`;
 }
 
 function renderAllViews() {
@@ -1642,6 +1724,7 @@ document.querySelectorAll('.step').forEach((sec) => {
 $('stepNav').innerHTML = STEPS.map((k, i) => `<li id="nav-${i + 1}"><button type="button" data-goto="${i + 1}"></button></li>`).join('');
 $('progClone').innerHTML = progHTML('Clone');
 $('progCutover').innerHTML = progHTML('Cutover');
+$('progAttach').innerHTML = progHTML('Attach');
 
 const show = local || DEMO;
 $('workflow').hidden = !show;
@@ -1651,11 +1734,16 @@ $('launchHelp').hidden = show;
 $('demoBadge').hidden = !DEMO;
 
 document.addEventListener('click', (e) => {
-  const el = e.target.closest('[data-goto],[data-toggle],[data-next],[data-copy],[data-passed],[data-tier-toggle],[data-more],[data-pw],[data-lang],[data-filter]');
+  const el = e.target.closest('[data-goto],[data-toggle],[data-next],[data-copy],[data-passed],[data-tier-toggle],[data-more],[data-pw],[data-lang],[data-filter],[data-attach]');
   if (!el) return;
   const d = el.dataset;
   if (d.goto) goto(Number(d.goto));
-  else if (d.toggle) toggleStep(Number(d.toggle));
+  else if (d.attach) {
+    const c = state.connect;
+    // Pin the host keys this connection check just saw (or confirmed ones it was pinned to).
+    start('Attach', '/api/attach', { source: cred('source'), target: cred('target'), id: d.attach,
+      expectedFingerprints: { target: c?.target?.fingerprint, ...(c?.source?.fingerprint && { source: c.source.fingerprint }) } });
+  } else if (d.toggle) toggleStep(Number(d.toggle));
   else if (d.next) goto(Number(d.next) + 1);
   else if (d.copy != null) copyText(d.copy, el);
   else if ('passed' in d) {
@@ -1740,6 +1828,9 @@ $('btnCutover').onclick = () => {
   if (!confirm(t('confirm_cut'))) return;
   start('Cutover', '/api/sync', { source: cred('source'), target: cred('target'), phase: 'final', replaceIp: state.replaceIp && !!state.preflight?.ipHits?.length, expectedFingerprints: fps(), ...opts(), ...pathsSel() });
 };
+$('dnsOut').addEventListener('click', (e) => {
+  if (e.target.closest('#btnDnsCheck')) start('DnsCheck', '/api/dns-check', dnsCheckBody(state.preflight?.domains || []));
+});
 $('btnRollback').onclick = () => {
   if (!confirm(t('confirm_rb'))) return;
   start('Rollback', '/api/rollback', { source: cred('source'), ...(fps()?.source && { expectedFingerprints: { source: fps().source } }) });
@@ -1769,7 +1860,7 @@ if (local && !DEMO) {
 }
 
 /* ---------- Demo mode (?demo=1): no network, scripted SSE events ---------- */
-const demo = { cutRuns: 0 };
+const demo = { cutRuns: 0, attached: false };
 const L2 = (vi, en) => (lang === 'vi' ? vi : en);
 const GiB = 1024 ** 3, MiB = 1024 ** 2;
 const dfp = (s) => 'SHA256:' + s.repeat(5).slice(0, 43);
@@ -1832,7 +1923,16 @@ function demoRun(job, body) {
       link: { ok: true, latencyMs: 48, bandwidthMBps: 112.4 },
       tools: { source: { rsync: true }, target: { rsync: true, ssh: true, sshKeygen: true } },
       hints: [L2('Độ trễ VPS mới → VPS cũ 48 ms (khác khu vực): Clone vẫn ổn, Cutover có thể lâu hơn vài phút.', 'New → old VPS latency is 48 ms (different regions): Clone is fine, Cutover may take a few minutes longer.')],
+      runningJobs: demo.attached ? [] : [{ id: 'rsync-1764950400000-1', startedAt: new Date(Date.now() - 47 * 60e3).toISOString(),
+        tail: [`$ rsync -aAXHx --numeric-ids --delete --info=progress2 … 'root@${body.source.host}:/' '/'`, 'rsync: [sender] file has vanished: "/var/log/nginx/access.log.1"'] }],
     });
+  } else if (job === 'Attach') {
+    demo.attached = true;
+    log(500, `[đích] đã kết nối root@${body.target.host}:22 — host key ${body.expectedFingerprints.target}`);
+    log(300, `Tiếp tục theo dõi job ${body.id} trên VPS đích (không dừng, không chạy lại rsync)...`);
+    progress(20, 260, 38 * GiB, 112.4);
+    log(300, 'Bước tiếp theo: job này chỉ là phần rsync — các bước còn lại của Clone/Cutover (reboot, kiểm tra, dọn key SSH tạm...) CHƯA chạy. Bấm Clone/Cutover lại: rsync chỉ copy phần chênh lệch.');
+    fin(200, { id: body.id, rc: 0 });
   } else if (job === 'Preflight') {
     log(500, 'OS: ubuntu 22.04 → ubuntu ' + tv);
     log(500, 'Docker: 3 container · pm2: deploy · DB: mysql, redis-server');
@@ -1845,7 +1945,7 @@ function demoRun(job, body) {
       docker: { installed: true, running: true, containers: [{ name: 'shop-web', restart: 'unless-stopped' }, { name: 'shop-worker', restart: 'always' }, { name: 'redis', restart: 'no' }] },
       pm2Users: ['deploy'], manualProcs: [{ pid: 2311, user: 'deploy', cwd: '/srv/report', cmd: 'python3 report.py --serve' }],
       dbServices: ['mysql', 'redis-server'], ports: [22, 80, 443, 3306, 6379],
-      ipHits: ['/etc/nginx/sites-enabled/shop.conf', '/srv/shop/.env'], domains: ['shop.example.com', 'api.example.com'],
+      ipHits: ['/etc/nginx/sites-enabled/shop.conf', '/srv/shop/.env'], domains: ['shop.example.com', 'api.example.com'], ips: { source: body.source.host, target: body.target.host },
       warnings: [L2('Mount /mnt/uploads (12 GB) nằm ngoài / — chọn nó ở bước “Chọn thư mục” để chuyển.', 'Mount /mnt/uploads (12 GB) is outside / — select it in “Choose folders” to move it.'),
         L2('Container redis có restart policy "no" — cần start tay sau boot.', 'Container redis has restart policy "no" — start it manually after boot.')],
       ...(up && { install: { stack: ['nginx', 'docker', 'nodejs 20', 'pm2', 'mysql'], manual: ['htop', 'git', 'curl', 'unzip', 'certbot', 'python3-pip'] }, dbEngines: ['mysql'], dataPaths: ['/etc/nginx', '/var/www', '/srv', '/home'] }),
@@ -1883,6 +1983,13 @@ function demoRun(job, body) {
       log(1200, 'Verify lần 2: OK — cổng 22, 80, 443, 3306, 6379 · container 3/3 · HTTP 4/4 khớp');
       fin(300, { ok: true, verify: { ok: true, portsMissing: [], containers: { expected: 3, running: 3 }, units: { 'report.service': 'active' }, http: { ok: true, checked: 4, mismatches: [] } } });
     }
+  } else if (job === 'DnsCheck') {
+    const res = [
+      { domain: 'shop.example.com', dns: 'target', addresses: [body.targetIp], https: 200, expected: 200, ok: true, hint: null },
+      { domain: 'api.example.com', dns: 'other', addresses: ['104.16.0.1', '104.16.0.2'], https: 526, expected: 200, ok: false, hint: 'proxy_tls' },
+    ];
+    for (const x of res) log(300, `${x.ok ? '✓' : '!'} ${x.domain}: DNS ${x.dns} (${x.addresses.join(', ')}), HTTPS ${x.https} (VPS cũ ${x.expected})`);
+    fin(300, { results: res, ok: false });
   } else if (job === 'Rollback') {
     log(600, 'Khởi động lại mysql, docker (3 container), pm2 (deploy) trên VPS cũ…');
     fin(900, { ok: true });

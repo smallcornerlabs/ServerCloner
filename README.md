@@ -12,6 +12,14 @@ Migrate Linux applications and data between VPS or cloud servers you administer.
 
 **Official website** · <https://smallcornerlabs.com/server-cloner>
 
+## What’s new in v1.3.0
+
+- Upgrade mode transfers additional cron, logrotate, Supervisor, fail2ban and UFW configuration. Preflight flags items that need manual review, including UFW rules that could block SSH after reboot.
+- Reopen the app after a disconnect and attach to an rsync job still running on the destination. Attach streams its status and logs. Re-run Clone or Cutover when the transfer finishes to complete the subsequent steps.
+- Check public IPv4 DNS and HTTPS after changing DNS. With a CDN proxy, a successful HTTPS response can show the site is reachable. Use a separate origin check to confirm the new server behind the proxy.
+
+See the [full release notes](https://github.com/smallcornerlabs/ServerCloner/releases/tag/v1.3.0).
+
 ## Linux VPS migration demo
 
 Watch the 1-minute English walkthrough to see how Server Cloner checks both servers over SSH, lets you choose which files and data to move, and helps verify the new server before you switch DNS.
