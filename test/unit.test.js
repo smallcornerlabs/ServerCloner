@@ -20,6 +20,7 @@ import {
   KEEP_NEW, planInstall, configWarnings, CONFIG_AUDIT_SH, TZ_SH,
 } from '../lib/upgrade.js';
 import { dnsCheck, validDnsCheck } from '../lib/dns-check.js';
+import { parseItemize, parseDu, diffResult, verifyExcludes, filesMatch, DIFF_MAX_LINES } from '../lib/inspect.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 // Job logs of servers created by these tests go here, never into ~/.server-cloner/logs.
@@ -1377,5 +1378,188 @@ describe('validDnsCheck', () => {
         assert.equal((await postJson(server.address().port, '/api/dns-check', b)).status, 400);
       }
     } finally { server.closeAllConnections?.(); server.close(); }
+  });
+});
+
+// ---------- read-only inspect jobs (lib/inspect.js) ----------
+
+describe('parseItemize (rsync -n -i)', () => {
+  const out = [
+    'receiving incremental file list',
+    '.d..t...... ./',
+    '>f+++++++++ new file.txt',
+    '>f.st...... app/config.php',
+    '>f..t...... app/touched',
+    'cd+++++++++ uploads/2026/',
+    'cL+++++++++ current -> releases/3',
+    'cLc.T...... latest -> releases/4',
+    '.f...p..... perms-only',
+    '*deleting   old/cache.bin',
+    '*deleting   old/',
+    '',
+    'sent 1,234 bytes  received 56 bytes  2,580.00 bytes/sec',
+    'total size is 9,999  speedup is 7.75 (DRY RUN)',
+  ].join('\n');
+  test('classifies missing / changed / extra and ignores noise', () => {
+    const r = parseItemize(out);
+    assert.deepEqual({ missing: r.missing, changed: r.changed, extra: r.extra }, { missing: 3, changed: 3, extra: 2 });
+    assert.deepEqual(r.sample.slice(0, 3), [
+      { kind: 'missing', file: 'new file.txt' }, { kind: 'changed', file: 'app/config.php' }, { kind: 'changed', file: 'app/touched' },
+    ]);
+    assert.ok(r.sample.some((s) => s.kind === 'extra' && s.file === 'old/cache.bin'));
+    assert.ok(!r.sample.some((s) => s.file === './' || s.file === 'perms-only'));
+  });
+  test('sample is capped at 50, counts are not', () => {
+    const r = parseItemize(Array.from({ length: 120 }, (_, i) => `>f+++++++++ f${i}`).join('\n'));
+    assert.equal(r.missing, 120);
+    assert.equal(r.sample.length, 50);
+  });
+  test('empty / undefined input', () => {
+    assert.deepEqual(parseItemize(''), { missing: 0, changed: 0, extra: 0, sample: [] });
+    assert.deepEqual(parseItemize(undefined), { missing: 0, changed: 0, extra: 0, sample: [] });
+  });
+});
+
+test('file check reports a zero-difference timeout as incomplete', () => {
+  const clean = { missing: 0, changed: 0, error: undefined, timedOut: false };
+  assert.equal(filesMatch([clean]), true);
+  assert.equal(filesMatch([clean, { ...clean, timedOut: true }]), false);
+  assert.equal(filesMatch([{ ...clean, error: 'rsync failed' }]), false);
+});
+
+describe('verifyExcludes', () => {
+  test('relative to the verified dir, includes volatile dirs', () => {
+    assert.deepEqual(verifyExcludes('/etc').filter((e) => e === '/fstab' || e === '/network/interfaces*').sort(), ['/fstab', '/network/interfaces*']);
+    assert.ok(verifyExcludes('/var/lib').includes('/mysql'));
+    assert.ok(verifyExcludes('/var').includes('/log'));
+    assert.deepEqual(verifyExcludes('/home'), []);
+    assert.ok(verifyExcludes('/').includes('/proc') && verifyExcludes('/').includes('/var/lib/docker'));
+  });
+  test('user-unticked paths below the dir are excluded, wildcards escaped, others ignored', () => {
+    assert.deepEqual(verifyExcludes('/home', ['/home/bob/cache', '/srv/x', '/home/a*b']), ['/bob/cache', '/a\\*b']);
+  });
+});
+
+describe('parseDu', () => {
+  const b64 = (s) => Buffer.from(s).toString('base64');
+  test('total + children, largest first, odd names decoded', () => {
+    const text = ['RC 0', `S 300 ${b64('/var/www')}`, `S 100 ${b64('/var/www/a b')}`, `S 200 ${b64('/var/www/ünï\tx')}`].join('\n');
+    assert.deepEqual(parseDu(text, '/var/www'), {
+      path: '/var/www', bytes: 300 * 1024, timedOut: false,
+      children: [{ path: '/var/www/ünï\tx', bytes: 200 * 1024 }, { path: '/var/www/a b', bytes: 100 * 1024 }],
+    });
+  });
+  test('timeout: no total line -> sum of children, timedOut', () => {
+    const r = parseDu(['RC 124', `S 5 ${b64('/srv/x')}`, `S 7 ${b64('/srv/y')}`].join('\n'), '/srv');
+    assert.equal(r.timedOut, true);
+    assert.equal(r.bytes, 12 * 1024);
+  });
+  test('caps children at 50', () => {
+    const lines = Array.from({ length: 60 }, (_, i) => `S ${i + 1} ${b64(`/d/c${i}`)}`);
+    assert.equal(parseDu(lines.join('\n'), '/d').children.length, 50);
+  });
+});
+
+describe('diffResult (diff -u exit code)', () => {
+  test('0 = identical', () => assert.deepEqual(diffResult(0, ''), { same: true, diff: '', lines: 0 }));
+  test('1 = differs, counts +/- lines without headers', () => {
+    const out = '--- source\n+++ target\n@@ -1,2 +1,2 @@\n a\n-b\n+c\n';
+    assert.deepEqual(diffResult(1, out), { same: false, diff: out.trimEnd(), lines: 2 });
+  });
+  test('> 1 = error', () => assert.throws(() => diffResult(2, '', 'diff: x: No such file'), /exit 2/));
+  test('null (killed) = error', () => assert.throws(() => diffResult(null, '')));
+  test(`caps at ${DIFF_MAX_LINES} lines`, () => {
+    const out = ['--- source', '+++ target', ...Array.from({ length: 3000 }, (_, i) => `+l${i}`)].join('\n');
+    const r = diffResult(1, out);
+    const lines = r.diff.split('\n');
+    assert.equal(lines.length, DIFF_MAX_LINES + 1);
+    assert.match(lines.at(-1), /1002/);
+    assert.equal(r.lines, 3000);
+  });
+});
+
+describe('server: verify / scan-dir / config-diff', () => {
+  let server; let port; let cred;
+  const fp = `SHA256:${'A'.repeat(43)}`;
+  const fps = { source: fp, target: fp };
+  before(async () => {
+    server = createServer({ logDir: LOGS });
+    await new Promise((r) => server.listen(0, '127.0.0.1', r));
+    port = server.address().port;
+    cred = { host: '127.0.0.1', port: await freePort(), username: 'root', password: 'x' };
+  });
+  after(() => { server.closeAllConnections?.(); server.close(); });
+
+  const bad = {
+    '/api/verify': {
+      'no fingerprints': { paths: ['/home'] },
+      'only source fingerprint': { expectedFingerprints: { source: fp }, paths: ['/home'] },
+      'paths missing': { expectedFingerprints: fps },
+      'paths empty': { expectedFingerprints: fps, paths: [] },
+      'paths > 50': { expectedFingerprints: fps, paths: Array.from({ length: 51 }, (_, i) => `/srv/p${i}`) },
+      'relative path': { expectedFingerprints: fps, paths: ['home'] },
+      'path with ..': { expectedFingerprints: fps, paths: ['/home/../etc'] },
+      'checksum string': { expectedFingerprints: fps, paths: ['/home'], checksum: 'yes' },
+      'checksum number': { expectedFingerprints: fps, paths: ['/home'], checksum: 1 },
+    },
+    '/api/scan-dir': {
+      'no fingerprints': { path: '/var/www' },
+      'no path': { expectedFingerprints: fps },
+      'relative path': { expectedFingerprints: fps, path: 'var/www' },
+      '/proc': { expectedFingerprints: fps, path: '/proc' },
+    },
+    '/api/config-diff': {
+      'no fingerprints': { path: '/etc/hosts' },
+      'only target fingerprint': { expectedFingerprints: { target: fp }, path: '/etc/hosts' },
+      'newline in path': { expectedFingerprints: fps, path: '/etc/hosts\n/etc/shadow' },
+      '/proc/x': { expectedFingerprints: fps, path: '/proc/x' },
+      '/sys/x': { expectedFingerprints: fps, path: '/sys/kernel/x' },
+      '/dev/x': { expectedFingerprints: fps, path: '/dev/sda' },
+      '/run/x': { expectedFingerprints: fps, path: '/run/secrets' },
+    },
+  };
+  for (const [route, cases] of Object.entries(bad)) {
+    for (const [what, extra] of Object.entries(cases)) {
+      test(`${route} rejects ${what} with 400`, async () => {
+        assert.equal((await postJson(port, route, { source: cred, target: cred, ...extra })).status, 400);
+      });
+    }
+  }
+
+  const sseFinal = (text) => text.split('\n').filter((l) => l.startsWith('data: ')).map((l) => JSON.parse(l.slice(6))).find((e) => e.type === 'done' || e.type === 'error');
+  for (const [route, body] of [
+    ['/api/verify', { expectedFingerprints: fps, paths: ['/home', '/var/www'], checksum: true }],
+    ['/api/scan-dir', { expectedFingerprints: { source: fp }, path: '/var/www' }],
+    ['/api/config-diff', { expectedFingerprints: fps, path: '/etc/nginx/nginx.conf' }],
+  ]) {
+    test(`${route}: valid body -> 202, unreachable host -> error event`, async () => {
+      const sse = readSse(port);
+      await new Promise((r) => setTimeout(r, 200));
+      const r = await postJson(port, route, { source: cred, target: cred, ...body });
+      assert.equal(r.status, 202, r.text);
+      assert.equal(sseFinal(await sse)?.type, 'error');
+    });
+  }
+
+  test('config-diff result goes over SSE but never into the log file', async (t) => {
+    const logDir = mkdtempSync(join(tmpdir(), 'sc-cdlog-'));
+    const secret = 'DB_PASSWORD=hunter2-in-env';
+    const configDiff = async ({ path }, log) => { log(`So sánh ${path}: khác 1 dòng`); return { path, same: false, diff: `--- source\n+++ target\n-${secret}`, source: { exists: true, bytes: 1 }, target: { exists: true, bytes: 1 } }; };
+    const s = createServer({ logDir, jobs: { configDiff } });
+    await new Promise((r) => s.listen(0, '127.0.0.1', r));
+    t.after(() => { s.closeAllConnections?.(); s.close(); rmSync(logDir, { recursive: true, force: true }); });
+    const p = s.address().port;
+    const sse = readSse(p);
+    await new Promise((r) => setTimeout(r, 200));
+    const r = await postJson(p, '/api/config-diff', { source: cred, target: cred, expectedFingerprints: fps, path: '/srv/app/.env' });
+    assert.equal(r.status, 202, r.text);
+    const fin = sseFinal(await sse);
+    assert.equal(fin?.type, 'done');
+    assert.ok(fin.result.diff.includes(secret), 'SSE must carry the diff');
+    const [file] = readdirSync(logDir);
+    let text = '';
+    for (let i = 0; i < 50 && !/done/.test(text); i++) { await new Promise((res) => setTimeout(res, 50)); text = readFileSync(join(logDir, file), 'utf8'); }
+    assert.match(text.trim().split('\n').at(-1), /done \{"logged":false\}$/);
+    assert.ok(!text.includes('hunter2'), `diff content on disk:\n${text}`);
   });
 });

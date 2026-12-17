@@ -153,6 +153,14 @@ details.key { margin-top:14px; }
 /* Badges, callouts */
 .badge { display:inline-flex; align-items:center; gap:4px; padding:2px 9px; border-radius:999px; font:650 12px/1.6 var(--font); white-space:nowrap; background:var(--acc-soft); color:var(--acc-2); }
 .badge.ok { background:var(--ok-soft); color:var(--ok); } .badge.bad { background:var(--bad-soft); color:var(--bad); } .badge.warn { background:var(--warn-soft); color:var(--warn); }
+/* Required / recommended / optional markers: icon shape + text, never colour alone */
+.badge.req-rec { background:var(--info-soft); color:var(--info); }
+.badge.req-opt { background:transparent; color:var(--muted); box-shadow:inset 0 0 0 1px var(--line-2); }
+.req-ic.req-req { color:var(--acc-2); } .req-ic.req-rec { color:var(--info); } .req-ic.req-opt { color:var(--muted); }
+.st-l .req-ic { margin-left:6px; }
+.step-name .badge { margin-left:8px; vertical-align:3px; font-weight:650; letter-spacing:0; }
+.card-h > [data-req] { margin-left:auto; }
+h3 > .badge { margin-left:8px; vertical-align:1px; }
 .callout { display:flex; gap:10px; align-items:flex-start; margin-top:10px; padding:12px 14px; border-radius:14px; border:1px solid; font-size:14px; }
 .callout > .ic { margin-top:2px; }
 .callout > div { min-width:0; overflow-wrap:anywhere; }
@@ -223,8 +231,24 @@ tr:last-child > td { border-bottom:0; }
 .tier-sum { font:600 12.5px var(--mono); color:var(--fg-2); white-space:nowrap; }
 .selall { display:flex; gap:6px; align-items:center; font-size:13px; font-weight:600; cursor:pointer; white-space:nowrap; }
 .dirs { list-style:none; margin:0; padding:0; }
-.dir label { display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:12px; align-items:center; padding:11px 16px; border-top:1px solid var(--line); cursor:pointer; }
-.dir:first-child label { border-top:0; }
+.dir { display:flex; flex-wrap:wrap; align-items:center; border-top:1px solid var(--line); }
+.dir:first-child { border-top:0; }
+.dir label, .dir-ro { flex:1 1 0; min-width:0; display:grid; grid-template-columns:auto minmax(0,1fr) auto; gap:12px; align-items:center; padding:11px 16px; }
+.dir label { cursor:pointer; }
+.dir-ro > .ic { color:var(--muted); }
+.dir-open { margin-right:12px; }
+.sub-dirs { flex-basis:100%; min-width:0; margin:0 16px 10px 46px; border-left:2px solid var(--line-2); }
+.sub-dirs > p { margin:8px 12px; }
+.sub-dirs > .callout { margin:8px 12px; }
+.sub-dirs .dir label, .sub-dirs .dir-ro { padding:7px 12px; }
+.sub-dirs .dir-path { font-size:12.5px; }
+/* Config diff: one block per line so +/- backgrounds span the widest line */
+pre.diff { display:grid; grid-template-columns:minmax(100%, max-content); max-height:480px; padding:8px 0; }
+pre.diff > span { padding:0 12px; }
+pre.diff .add { background:var(--ok-soft); color:var(--ok); }
+pre.diff .del { background:var(--bad-soft); color:var(--bad); }
+pre.diff .hunk { color:var(--info); }
+pre.diff .dh { color:var(--muted); }
 .dir label:hover { background:var(--acc-soft); }
 .dir input { width:18px; height:18px; margin:0; }
 .dir input:disabled, .dir input:disabled + * { cursor:not-allowed; }
@@ -413,6 +437,7 @@ tr:last-child > td { border-bottom:0; }
   .chk { flex-wrap:wrap; } .chk-m { max-width:none; flex-basis:100%; text-align:left; }
   .tier-meta { margin-left:0; width:100%; justify-content:space-between; }
   .bw-mb { margin-left:0; }
+  .sub-dirs { margin-left:16px; }
 }
 </style>
 </head>
@@ -608,12 +633,39 @@ tr:last-child > td { border-bottom:0; }
             <p class="lead" data-i18n="s7_lead"></p>
             <div class="grid2">
               <section class="card"><div class="card-h"><svg class="ic"><use href="#i-globe"/></svg><h3 data-i18n="dns_h"></h3></div><div id="dnsOut"></div></section>
-              <section class="card"><div class="card-h"><svg class="ic"><use href="#i-undo"/></svg><h3 data-i18n="rb_h"></h3></div>
+              <section class="card"><div class="card-h"><svg class="ic"><use href="#i-undo"/></svg><h3 data-i18n="rb_h"></h3><span data-req="opt" data-req-note="req_n_rb"></span></div>
                 <p class="sub" style="margin:0 0 14px" data-i18n="rb_d"></p>
                 <button id="btnRollback" type="button" class="btn ghost"><svg class="ic"><use href="#i-undo"/></svg><span data-i18n="btn_rb"></span></button>
                 <div id="rbOut"></div>
               </section>
             </div>
+            <section id="fileCheck" class="card sec">
+              <div class="card-h"><svg class="ic"><use href="#i-search"/></svg><h3 data-i18n="fc_h"></h3><span data-req="opt" data-req-note="req_n_fc"></span></div>
+              <p class="sub" style="margin:0" data-i18n="fc_d"></p>
+              <div id="fcGate"></div>
+              <div class="sec">
+                <h3 data-i18n="vf_h"></h3>
+                <p class="sub" style="margin:0" data-i18n="vf_d"></p>
+                <label class="check"><input type="checkbox" id="vfChecksum"> <span data-i18n="vf_checksum"></span></label>
+                <div class="actions" style="margin-top:12px"><button id="btnVerify" type="button" class="btn sm" disabled><svg class="ic"><use href="#i-check"/></svg><span data-i18n="btn_vf"></span></button></div>
+                <div id="verifyOut"></div>
+              </div>
+              <div class="sec">
+                <h3 data-i18n="cd_h"></h3>
+                <p class="sub" style="margin:0" data-i18n="cd_d"></p>
+                <div class="callout info"><svg class="ic"><use href="#i-lock"/></svg><div data-i18n="cd_priv"></div></div>
+                <label class="field"><span data-i18n="cd_path"></span><input id="cfgPath" spellcheck="false" autocomplete="off" placeholder="/etc/nginx/nginx.conf"></label>
+                <div class="chips" role="group" data-i18n-aria="cd_quick">
+                  <button type="button" class="btn sm ghost mono" data-cfg="/etc/hosts">/etc/hosts</button>
+                  <button type="button" class="btn sm ghost mono" data-cfg="/etc/fstab">/etc/fstab</button>
+                  <button type="button" class="btn sm ghost mono" data-cfg="/etc/crontab">/etc/crontab</button>
+                  <button type="button" class="btn sm ghost mono" data-cfg="/etc/ssh/sshd_config">/etc/ssh/sshd_config</button>
+                  <button type="button" class="btn sm ghost mono" data-cfg="/etc/nginx/nginx.conf">/etc/nginx/nginx.conf</button>
+                </div>
+                <div class="actions" style="margin-top:12px"><button id="btnDiff" type="button" class="btn sm" disabled><svg class="ic"><use href="#i-search"/></svg><span data-i18n="btn_cd"></span></button></div>
+                <div id="diffOut"></div>
+              </div>
+            </section>
           </div>
         </section>
       </div>
@@ -854,6 +906,51 @@ const I18N = {
     http_ok: 'HTTP: {n} kiểm tra khớp với VPS cũ.',
     http_skip: 'Bỏ qua kiểm tra HTTP: {why}.',
     http_bad: ' HTTP khác VPS cũ: {list}.',
+    req_req: 'Bắt buộc', req_rec: 'Nên làm', req_opt: 'Tuỳ chọn',
+    req_n2: 'Không bắt buộc, nhưng giúp phát hiện firewall chặn hoặc thiếu quyền root trước khi Clone.',
+    req_n4: 'Bỏ qua thì chuyển theo mặc định của chế độ đã chọn.',
+    req_n_dc: 'Không bắt buộc: chỉ kiểm tra lại sau khi bạn đã đổi DNS.',
+    req_n_fc: 'Chỉ đọc, không thay đổi gì trên hai VPS.',
+    req_n_rb: 'Chỉ dùng khi cần chạy lại VPS cũ, ví dụ khi Cutover lỗi.',
+    sd_job: 'Xem thư mục con',
+    sd_open: 'Mở',
+    sd_open_aria: 'Mở thư mục con của {path}',
+    sd_loading: 'Đang đo dung lượng các thư mục con…',
+    sd_empty: 'Không có thư mục con.',
+    sd_pick: 'Bỏ chọn thư mục con nào không cần chuyển.',
+    sd_parent_off: 'Chọn thư mục cha trước rồi mới chọn được thư mục con.',
+    sd_view: 'Chỉ xem — thư mục bắt buộc luôn được chuyển toàn bộ.',
+    sd_max: 'Chỉ hiện 50 thư mục con lớn nhất.',
+    sd_timeout: 'du chạy quá 120 giây — danh sách có thể chưa đủ.',
+    sd_need_fp: 'Xác nhận fingerprint ở bước Preflight trước khi mở thư mục con.',
+    fc_h: 'Kiểm tra file',
+    fc_d: 'Chỉ đọc: so sánh file giữa hai VPS, không sửa gì trên máy nào.',
+    fc_need: 'Cần Clone pass 1 thành công và fingerprint đã xác nhận ở bước Preflight.',
+    vf_h: 'File khác nhau giữa hai VPS',
+    vf_d: 'VPS mới chạy thử rsync (-n, không chép gì) để liệt kê file thiếu, khác hoặc thừa so với VPS cũ trong từng thư mục đã chọn. Mặc định so kích thước và thời gian sửa. DB, Docker, log và cache được bỏ qua vì chúng luôn thay đổi.',
+    vf_checksum: 'So sánh nội dung (chậm)',
+    btn_vf: 'Kiểm tra',
+    vf_ok: 'Không có file nào thiếu hoặc khác trên VPS mới.',
+    vf_incomplete: 'Kiểm tra chưa hoàn tất. Xem trạng thái từng thư mục và chạy lại khi cần.',
+    vf_diff: 'Có file thiếu hoặc khác trên VPS mới — xem bảng bên dưới.',
+    vf_live: 'App trên VPS cũ vẫn chạy nên khác biệt sau Clone là bình thường. Cutover sẽ sync nốt phần thay đổi.',
+    vf_mode_sum: 'Đã so sánh nội dung (checksum).',
+    vf_mode_quick: 'Đã so kích thước và thời gian sửa.',
+    th_path: 'Thư mục', th_missing: 'Thiếu trên đích', th_changed: 'Khác', th_extra: 'Thừa trên đích', th_kind: 'Loại', th_file: 'File',
+    vf_k_missing: 'thiếu', vf_k_changed: 'khác', vf_k_extra: 'thừa',
+    vf_samples: '{path}: {n} file mẫu',
+    cd_h: 'So sánh file cấu hình',
+    cd_d: 'Xem diff một file văn bản giữa VPS cũ và VPS mới (tối đa 256 KiB).',
+    cd_priv: 'Nội dung file (có thể chứa mật khẩu, ví dụ .env) chỉ hiện trên máy này và không được ghi vào file log.',
+    cd_path: 'Đường dẫn file',
+    cd_quick: 'Chọn nhanh',
+    btn_cd: 'So sánh',
+    cd_bad_path: 'Nhập đường dẫn tuyệt đối, bắt đầu bằng /.',
+    cd_same: 'Hai file giống hệt nhau.',
+    cd_diff: '{n} dòng khác',
+    cd_legend: '<b>-</b> chỉ có trên VPS cũ · <b>+</b> chỉ có trên VPS mới',
+    cd_missing: 'không có file', cd_too_big: 'lớn hơn 256 KiB', cd_binary: 'file nhị phân',
+    cd_trunc: 'Diff quá dài — chỉ hiện 2000 dòng đầu.',
   },
   en: {
     lang_group: 'Language',
@@ -1070,6 +1167,51 @@ const I18N = {
     http_ok: 'HTTP: {n} check(s) match the old VPS.',
     http_skip: 'HTTP check skipped: {why}.',
     http_bad: ' HTTP differs from the old VPS: {list}.',
+    req_req: 'Required', req_rec: 'Recommended', req_opt: 'Optional',
+    req_n2: 'Not required, but it catches a blocking firewall or missing root access before Clone.',
+    req_n4: 'Skip it to move the defaults of the chosen mode.',
+    req_n_dc: 'Not required: it only re-checks after you have changed DNS.',
+    req_n_fc: 'Read-only, changes nothing on either server.',
+    req_n_rb: 'Only needed to bring the old VPS back, e.g. when Cutover fails.',
+    sd_job: 'Subfolders',
+    sd_open: 'Open',
+    sd_open_aria: 'Open subfolders of {path}',
+    sd_loading: 'Measuring subfolders…',
+    sd_empty: 'No subfolders.',
+    sd_pick: 'Untick any subfolder you don’t need to move.',
+    sd_parent_off: 'Select the parent folder first to pick its subfolders.',
+    sd_view: 'View only — required folders are always moved in full.',
+    sd_max: 'Only the 50 largest subfolders are shown.',
+    sd_timeout: 'du took over 120 s — the list may be incomplete.',
+    sd_need_fp: 'Confirm the fingerprints in Preflight before opening subfolders.',
+    fc_h: 'File check',
+    fc_d: 'Read-only: compares files between both servers and changes nothing on either.',
+    fc_need: 'Needs a successful Clone pass 1 and fingerprints confirmed in Preflight.',
+    vf_h: 'Files that differ between the servers',
+    vf_d: 'The new VPS runs rsync in dry-run mode (-n, copies nothing) to list files that are missing, changed or extra compared with the old VPS in each selected folder. By default it compares size and modification time. Databases, Docker, logs and caches are skipped because they always change.',
+    vf_checksum: 'Compare contents (slow)',
+    btn_vf: 'Check files',
+    vf_ok: 'No missing or changed files on the new VPS.',
+    vf_incomplete: 'File check incomplete. Review each folder’s status and retry if needed.',
+    vf_diff: 'Some files are missing or different on the new VPS — see the table below.',
+    vf_live: 'Apps on the old VPS are still running, so differences after Clone are normal. Cutover syncs the remaining changes.',
+    vf_mode_sum: 'Contents compared (checksum).',
+    vf_mode_quick: 'Size and modification time compared.',
+    th_path: 'Folder', th_missing: 'Missing on target', th_changed: 'Changed', th_extra: 'Extra on target', th_kind: 'Kind', th_file: 'File',
+    vf_k_missing: 'missing', vf_k_changed: 'changed', vf_k_extra: 'extra',
+    vf_samples: '{path}: {n} sample files',
+    cd_h: 'Compare a config file',
+    cd_d: 'Show a diff of one text file between the old and the new VPS (up to 256 KiB).',
+    cd_priv: 'File contents (may include secrets such as .env) are shown only on this machine and never written to the log file.',
+    cd_path: 'File path',
+    cd_quick: 'Quick picks',
+    btn_cd: 'Compare',
+    cd_bad_path: 'Enter an absolute path starting with /.',
+    cd_same: 'Both files are identical.',
+    cd_diff: '{n} changed lines',
+    cd_legend: '<b>-</b> only on the old VPS · <b>+</b> only on the new VPS',
+    cd_missing: 'file not found', cd_too_big: 'larger than 256 KiB', cd_binary: 'binary file',
+    cd_trunc: 'Long diff — only the first 2000 lines are shown.',
   },
 };
 
@@ -1107,15 +1249,22 @@ const local = location.protocol === 'http:' && ['127.0.0.1', 'localhost', '[::1]
 const STEPS = ['s1', 's2', 's3', 's4', 's5', 's6', 's7'];
 const JOB_STEP = { Connect: 2, Preflight: 3, Scan: 4, Clone: 5, Cutover: 6, Rollback: 7 };
 const STEP_JOB = { 2: 'Connect', 3: 'Preflight', 4: 'Scan', 5: 'Clone', 6: 'Cutover', 7: 'Rollback' };
-const JOB_BTN = { Connect: 'btnConnect', Preflight: 'btnPreflight', Scan: 'btnScan', Clone: 'btnClone', Cutover: 'btnCutover', Rollback: 'btnRollback' };
-const JOB_LABEL = { Connect: 's2', Preflight: 's3', Scan: 's4', Clone: 's5', Cutover: 's6', Rollback: 'rb_h', DnsCheck: 'dc_h', Attach: 'aj_job' };
+const JOB_BTN = { Connect: 'btnConnect', Preflight: 'btnPreflight', Scan: 'btnScan', Clone: 'btnClone', Cutover: 'btnCutover', Rollback: 'btnRollback', Verify: 'btnVerify', ConfigDiff: 'btnDiff' };
+const JOB_LABEL = { Connect: 's2', Preflight: 's3', Scan: 's4', Clone: 's5', Cutover: 's6', Rollback: 'rb_h', DnsCheck: 'dc_h', Attach: 'aj_job', ScanDir: 'sd_job', Verify: 'fc_h', ConfigDiff: 'cd_h' };
 const jobName = (j) => (JOB_LABEL[j] ? t(JOB_LABEL[j]) : j ?? '');
+// Which steps can be skipped (mirrors cloneGate/cutGate). Step 7: changing the A record is required; its cards are optional.
+const STEP_REQ = { 1: 'req', 2: 'rec', 3: 'req', 4: 'opt', 5: 'req', 6: 'req', 7: 'req' };
+const STEP_REQ_NOTE = { 2: 'req_n2', 4: 'req_n4' };
+const REQ_IC = { req: 'i-lock', rec: 'i-check', opt: 'i-circle' };
+const reqBadge = (k, note) => `<span class="badge req-${k}"${note ? ` title="${esc(t(note))}"` : ''}>${ic(REQ_IC[k], 'sm')}${t('req_' + k)}${note ? `<span class="sr">: ${t(note)}</span>` : ''}</span>`;
 
+// Scan drill-down state (ScanDir results per scanned path, open rows, unticked child paths); reset with each scan.
+const freshDirs = () => ({ scanDir: {}, dirOpen: new Set(), childSel: new Map(), scanDirPath: null });
 const state = {
   busy: false, job: null, open: new Set([1]), cur: 1, lastMsg: null, errors: {}, progress: {},
   connect: null, attach: null, passedOpen: false, preflight: null, fpOk: false, replaceIp: false,
-  scan: null, scanKey: '', sel: new Map(), tierOpen: {}, tierMore: {},
-  clone: null, cloned: false, cutover: null, rollback: false,
+  scan: null, scanKey: '', sel: new Map(), tierOpen: {}, tierMore: {}, ...freshDirs(),
+  clone: null, cloned: false, cutover: null, rollback: false, verify: null, configDiff: null,
 };
 
 function cred(side) {
@@ -1136,22 +1285,40 @@ const fps = () => state.preflight?.fingerprints;
 const confirmedFps = () => (state.fpOk && fps() ? { expectedFingerprints: fps() } : {});
 const scanKey = () => { const s = cred('source'); return `${mode()}|${s.host}|${s.port}|${s.username}`; };
 
-// Folder selection → API: includePaths = selected non-must rows, excludePaths = unselected should/optional rows.
+// Folder selection → API: includePaths = selected non-must rows, excludePaths = unselected should/optional rows
+// + unticked subfolders (ScanDir) of selected should/optional rows.
 const isSel = (d) => (d.locked || d.tier === 'system' ? !!d.selected : !!state.sel.get(d.path));
+const pickable = (d) => (d.tier === 'should' || d.tier === 'optional') && !d.locked;
+const offKids = (d) => (pickable(d) && isSel(d) ? (state.scanDir[d.path]?.children || []).filter((c) => state.childSel.get(c.path) === false) : []);
 function pathsSel() {
   if (!state.scan) return {};
   const includePaths = [], excludePaths = [];
   for (const d of state.scan.dirs) {
     if (d.tier !== 'should' && d.tier !== 'optional') continue;
     (isSel(d) ? includePaths : excludePaths).push(d.path);
+    excludePaths.push(...offKids(d).map((c) => c.path));
   }
   return { includePaths, excludePaths };
 }
 function selTotals() {
   let n = 0, bytes = 0, unknown = 0;
-  for (const d of state.scan?.dirs || []) if (isSel(d)) { n++; if (d.bytes == null) unknown++; else bytes += Number(d.bytes) || 0; }
+  for (const d of state.scan?.dirs || []) if (isSel(d)) {
+    n++;
+    if (d.bytes == null) unknown++;
+    else bytes += Math.max(0, (Number(d.bytes) || 0) - offKids(d).reduce((a, c) => a + (Number(c.bytes) || 0), 0));
+  }
   return { n, bytes, unknown };
 }
+// File check paths: migrated data rows + upgrade extraPaths; no scan → the common data folders. OS dirs are left
+// out (differ by design in upgrade mode, slow in same mode); the backend also drops DB/Docker/log/cache paths.
+// Unticked rows / subfolders go as excludePaths so they are not reported as missing.
+const VERIFY_DEFAULT = ['/home', '/root', '/var/www', '/srv', '/opt', '/usr/local'];
+const OS_DIR = /^\/(etc|usr(?!\/local(\/|$))|bin|sbin|lib[^/]*|snap|boot)(\/|$)|^\/var(\/lib)?$/;
+const verifyPaths = () => [...new Set([
+  ...(state.scan ? state.scan.dirs.filter((d) => d.tier !== 'system' && isSel(d) && !OS_DIR.test(d.path)).map((d) => d.path) : VERIFY_DEFAULT),
+  ...extraPaths(),
+])].slice(0, 50);
+const fileCheckReady = () => (state.cloned || !!state.cutover?.ok) && !!fps()?.source && !!fps()?.target;
 const freeBytes = () => state.preflight?.disk?.targetFreeBytes;
 const overCap = () => !!state.scan && freeBytes() != null && selTotals().bytes > freeBytes();
 
@@ -1216,16 +1383,18 @@ function renderSteps() {
   STEPS.forEach((k, i) => {
     const n = i + 1, st = statusOf(n), open = state.open.has(n), cur = n === state.cur;
     const dot = `<span class="st-dot ${st}" aria-hidden="true">${st === 'running' ? '<span class="spin"></span>' : ST_IC[st] ? ic(ST_IC[st]) : n}</span>`;
-    const li = $('nav-' + n), nb = li.firstElementChild;
+    const li = $('nav-' + n), nb = li.firstElementChild, rq = STEP_REQ[n];
     li.className = `st ${st}${cur ? ' cur' : ''}`;
     if (cur) nb.setAttribute('aria-current', 'step'); else nb.removeAttribute('aria-current');
-    nb.setAttribute('aria-label', `${n}. ${t(k)} — ${t('st_' + st)}`);
-    setHTML(nb, `${dot}<span class="st-txt"><span class="st-l">${t(k)}</span><span class="st-s">${t('st_' + st)}</span></span>`);
+    nb.setAttribute('aria-label', `${n}. ${t(k)} (${t('req_' + rq)}) — ${t('st_' + st)}`);
+    nb.title = STEP_REQ_NOTE[n] ? `${t('req_' + rq)}: ${t(STEP_REQ_NOTE[n])}` : t('req_' + rq);
+    // Nav: icon-only marker (the aria-label above carries the text); full badge in the step header.
+    setHTML(nb, `${dot}<span class="st-txt"><span class="st-l">${t(k)}${ic(REQ_IC[rq], `sm req-ic req-${rq}`)}</span><span class="st-s">${t('st_' + st)}</span></span>`);
     const sec = $('step-' + n), hbtn = $('hbtn-' + n), sum = sumOf(n);
     sec.classList.toggle('open', open);
     $('body-' + n).hidden = !open;
     hbtn.setAttribute('aria-expanded', String(open));
-    setHTML(hbtn, `${dot}<span class="step-ttl"><span class="step-n">${t('step_of', { n })}</span><span class="step-name">${t(k)}</span></span><span class="sr">${t('st_' + st)}</span><span class="step-sum">${sum ? `<span>${sum}</span>` : ''}</span>${ic('i-chev', 'chev')}`);
+    setHTML(hbtn, `${dot}<span class="step-ttl"><span class="step-n">${t('step_of', { n })}</span><span class="step-name">${t(k)}${reqBadge(rq, STEP_REQ_NOTE[n])}</span></span><span class="sr">${t('st_' + st)}</span><span class="step-sum">${sum ? `<span>${sum}</span>` : ''}</span>${ic('i-chev', 'chev')}`);
   });
 }
 
@@ -1276,6 +1445,10 @@ function render() {
   for (const [job, id] of Object.entries(JOB_BTN)) $(id).classList.toggle('loading', b && state.job === job);
   for (const id of ['btnConnect', 'btnPreflight', 'btnScan', 'btnRollback', 'btnClear']) $(id).disabled = b;
   document.querySelectorAll('[data-attach]').forEach((x) => { x.disabled = b; });
+  document.querySelectorAll('[data-open-dir]').forEach((x) => { x.disabled = b && !('cached' in x.dataset); });
+  const fc = fileCheckReady();
+  $('btnVerify').disabled = $('btnDiff').disabled = b || !fc;
+  setHTML($('fcGate'), fc ? '' : callout('info', t('fc_need')));
   const cg = cloneGate(), ug = cutGate();
   $('btnClone').disabled = b || cg.some((g) => !g[0]);
   $('btnCutover').disabled = b || ug.some((g) => !g[0]);
@@ -1362,7 +1535,7 @@ function needCreds(job, sides) {
 }
 
 function renderJobView(job) {
-  ({ Connect: renderConnect, Preflight: renderReport, Scan: renderScan, Clone: renderClone, Cutover: renderCutover, Rollback: renderDns, DnsCheck: renderDns, Attach: renderConnect }[job] || (() => {}))();
+  ({ Connect: renderConnect, Preflight: renderReport, Scan: renderScan, ScanDir: renderScan, Clone: renderClone, Cutover: renderCutover, Rollback: renderDns, DnsCheck: renderDns, Attach: renderConnect, Verify: renderFileCheck, ConfigDiff: renderFileCheck }[job] || (() => {}))();
   if (job === 'Clone' || job === 'Cutover' || job === 'Attach') renderProgress(job);
 }
 
@@ -1372,6 +1545,7 @@ function setScan(r) {
   state.sel = new Map(state.scan.dirs.map((d) => [d.path, !!d.selected]));
   state.tierOpen = { must: true, should: true, optional: false, system: false };
   state.tierMore = {};
+  Object.assign(state, freshDirs());
 }
 
 function onFinal(ev) {
@@ -1403,6 +1577,11 @@ function onFinal(ev) {
       renderDns();
     } else if (job === 'Rollback') state.rollback = true;
     else if (job === 'DnsCheck') state.dnsCheck = r;
+    else if (job === 'ScanDir') {
+      if (r?.path) state.scanDir[r.path] = r;
+      if (state.scanDirPath) state.scanDir[state.scanDirPath] = r; // the backend may normalize the path
+    } else if (job === 'Verify') state.verify = r;
+    else if (job === 'ConfigDiff') state.configDiff = r;
   }
   const n = JOB_STEP[job];
   if (state.lastMsg?.[0] === 'ok' && statusOf(n) === 'error') state.lastMsg = ['error', job];
@@ -1517,7 +1696,34 @@ function dirRow([d, i]) {
   const dis = d.locked || d.tier === 'system', on = isSel(d);
   const size = d.net ? `<span class="badge">${ic('i-net', 'sm')} ${t('sc_net')}</span>` : d.bytes == null ? `<span class="badge warn">${t('sc_timeout')}</span>` : hb(d.bytes);
   const mount = d.mount && d.mount !== '/' && !d.net ? `<span class="badge">${ic('i-disk', 'sm')} ${typeof d.mount === 'string' ? esc(d.mount) : 'mount'}</span>` : '';
-  return `<li class="dir${d.tier === 'system' ? ' muted' : ''}${on ? '' : ' off'}"><label><input type="checkbox" data-i="${i}"${on ? ' checked' : ''}${dis ? ' disabled' : ''}><span class="dir-main"><span class="dir-path">${esc(d.path)}</span>${d.locked ? ic('i-lock', 'sm') : ''}${mount}${d.reason ? `<span class="dir-reason">${esc(d.reason)}</span>` : ''}</span><span class="dir-size">${size}</span></label></li>`;
+  const sys = d.tier === 'system', open = state.dirOpen.has(d.path), kids = state.scanDir[d.path];
+  // Drill-down (ScanDir): a real button next to the label, never inside it.
+  const btn = sys ? '' : `<button type="button" class="btn sm ghost dir-open${runDir(d.path) ? ' loading' : ''}" data-open-dir="${i}"${kids ? ' data-cached' : ''} aria-expanded="${open}" aria-controls="sd-${i}" aria-label="${esc(t('sd_open_aria', { path: d.path }))}"${state.busy && !kids ? ' disabled' : ''}>${ic('i-folder', 'sm')}<span>${t('sd_open')}</span></button>`;
+  return `<li class="dir${sys ? ' muted' : ''}${on ? '' : ' off'}"><label><input type="checkbox" data-i="${i}"${on ? ' checked' : ''}${dis ? ' disabled' : ''}><span class="dir-main"><span class="dir-path">${esc(d.path)}</span>${d.locked ? ic('i-lock', 'sm') : ''}${mount}${d.reason ? `<span class="dir-reason">${esc(d.reason)}</span>` : ''}</span><span class="dir-size">${size}</span></label>${btn}${sys ? '' : `<div class="sub-dirs" id="sd-${i}"${open ? '' : ' hidden'}>${open ? kidsHTML(d, kids) : ''}</div>`}</li>`;
+}
+const runDir = (p) => state.busy && state.job === 'ScanDir' && state.scanDirPath === p;
+// Subfolders of a scanned row: tickable under selected should/optional rows, view-only under must rows.
+function kidsHTML(d, k) {
+  if (runDir(d.path)) return `<p class="sub"><span class="spin" aria-hidden="true"></span> ${t('sd_loading')}</p>`;
+  if (state.errors.ScanDir && state.scanDirPath === d.path) return callout('bad', esc(state.errors.ScanDir));
+  if (!k) return '';
+  const pick = pickable(d), on = isSel(d), kids = Array.isArray(k.children) ? k.children : [];
+  const row = (c) => {
+    const main = `<span class="dir-main"><span class="dir-path">${esc(c.path)}</span></span><span class="dir-size">${c.bytes == null ? `<span class="badge warn">${t('sc_timeout')}</span>` : hb(c.bytes)}</span>`;
+    if (!pick) return `<li class="dir"><div class="dir-ro">${ic('i-lock', 'sm')}${main}</div></li>`;
+    const sel = on && state.childSel.get(c.path) !== false;
+    return `<li class="dir${sel ? '' : ' off'}"><label><input type="checkbox" data-child="${esc(c.path)}"${sel ? ' checked' : ''}${on ? '' : ' disabled'}>${main}</label></li>`;
+  };
+  const note = !kids.length ? t('sd_empty') : !pick ? t('sd_view') : on ? t('sd_pick') : t('sd_parent_off');
+  return `<p class="sub">${note}${kids.length >= 50 ? ' ' + t('sd_max') : ''}</p>${k.timedOut ? callout('warn', t('sd_timeout')) : ''}${kids.length ? `<ul class="dirs">${kids.map(row).join('')}</ul>` : ''}`;
+}
+function openDir(path) {
+  if (state.busy) return;
+  state.scanDirPath = path;
+  delete state.errors.ScanDir;
+  if (needCreds('ScanDir', ['source'])) return;
+  if (!state.fpOk || !fps()?.source) { state.errors.ScanDir = t('sd_need_fp'); return; }
+  start('ScanDir', '/api/scan-dir', { source: cred('source'), expectedFingerprints: { source: fps().source }, path });
 }
 function renderScan() {
   const s = state.scan, out = $('scanOut');
@@ -1642,14 +1848,58 @@ function dnsCheckHTML(doms) {
     + (x.expected != null ? ` <span class="sub">${t('dc_exp', { code: esc(x.expected) })}</span>` : '');
   const rows = (r?.results || []).map((x) => `<tr><td class="mono nw">${esc(x.domain)}</td><td>${t('dc_' + x.dns)}<div class="sub mono nw">${x.addresses.map(esc).join('<br>')}</div></td><td>${code(x)}</td><td>${ic(x.ok ? 'i-check' : 'i-alert')}<span class="sr">${x.ok ? 'OK' : '!'}</span></td></tr>`
     + (x.hint ? `<tr><td colspan="4" class="sub">${t('dh_' + x.hint)}</td></tr>` : '')).join('');
-  return `<div class="sec"><h3>${t('dc_h')}</h3><p class="sub" style="margin:0 0 10px">${t('dc_d')}</p>
+  return `<div class="sec"><h3>${t('dc_h')}${reqBadge('opt', 'req_n_dc')}</h3><p class="sub" style="margin:0 0 10px">${t('dc_d')}</p>
     <button id="btnDnsCheck" type="button" class="btn sm${run ? ' loading' : ''}"${state.busy ? ' disabled' : ''}>${ic('i-search')} ${t('dc_btn')}</button>
     ${errBox('DnsCheck')}
     ${r && !run ? `${callout(r.ok ? 'ok' : 'warn', t(r.ok ? 'dc_ok' : 'dc_bad'))}<div class="tw"><table><tr><th>${t('th_domain')}</th><th>${t('th_dns')}</th><th>${t('th_https')}</th><th>${t('th_ok')}</th></tr>${rows}</table></div>` : ''}</div>`;
 }
 
+// Step 7 "File check": Verify (rsync dry-run per folder) + Config compare (unified diff). Server data is untrusted: esc() everything.
+const VF_KIND_CLS = { missing: 'bad', changed: 'warn', extra: '' };
+const CD_ERR = ['missing', 'too_big', 'binary'];
+function renderFileCheck() {
+  const run = (j) => state.busy && state.job === j;
+  setHTML($('verifyOut'), errBox('Verify') || (state.verify && !run('Verify') ? verifyHTML(state.verify) : ''));
+  setHTML($('diffOut'), errBox('ConfigDiff') || (state.configDiff && !run('ConfigDiff') ? diffHTML(state.configDiff) : ''));
+}
+function verifyHTML(v) {
+  const paths = Array.isArray(v.paths) ? v.paths : [];
+  const cnt = (x, cls) => (Number(x) > 0 ? `<span class="badge ${cls}">${esc(num(x))}</span>` : '0');
+  const known = (k) => typeof k === 'string' && Object.hasOwn(VF_KIND_CLS, k);
+  const kind = (k) => (known(k) ? t('vf_k_' + k) : esc(k));
+  const rows = paths.map((p) => `<tr><td class="mono">${esc(p.path)}${p.timedOut ? ` <span class="badge warn">${t('sc_timeout')}</span>` : ''}${p.error ? ` <span class="badge warn">${esc(p.error)}</span>` : ''}</td><td>${cnt(p.missing, 'bad')}</td><td>${cnt(p.changed, 'warn')}</td><td>${cnt(p.extra, '')}</td></tr>`).join('');
+  const samples = paths.filter((p) => Array.isArray(p.sample) && p.sample.length).map((p) => `<details class="sec"><summary>${t('vf_samples', { path: esc(p.path), n: p.sample.length })}</summary>
+    <div class="tw"><table><tr><th>${t('th_kind')}</th><th>${t('th_file')}</th></tr>${p.sample.map((s) => `<tr><td><span class="badge ${known(s.kind) ? VF_KIND_CLS[s.kind] : ''}">${kind(s.kind)}</span></td><td class="mono">${esc(s.file)}</td></tr>`).join('')}</table></div></details>`).join('');
+  const incomplete = paths.some((p) => p.timedOut || p.error);
+  const message = incomplete ? 'vf_incomplete' : v.ok ? 'vf_ok' : 'vf_diff';
+  return callout(message === 'vf_ok' ? 'ok' : 'warn', t(message))
+    + (message === 'vf_diff' && !state.cutover?.ok ? callout('info', t('vf_live')) : '')
+    + `<p class="sub" style="margin:10px 0 0">${t(v.checksum ? 'vf_mode_sum' : 'vf_mode_quick')}</p>`
+    + (rows ? `<div class="tw sec"><table><tr><th>${t('th_path')}</th><th>${t('th_missing')}</th><th>${t('th_changed')}</th><th>${t('th_extra')}</th></tr>${rows}</table></div>` : '')
+    + samples;
+}
+function diffHTML(c) {
+  const side = (s) => (!s ? '—' : s.exists === false ? t('cd_missing') : CD_ERR.includes(s.error) ? t('cd_' + s.error) : s.error ? esc(s.error) : hb(s.bytes));
+  const head = `<div class="chips" style="margin-top:12px"><code>${esc(c.path)}</code><span class="badge">${t('r_src')}: ${side(c.source)}</span><span class="badge">${t('r_dst')}: ${side(c.target)}</span></div>`;
+  if (c.same) return head + callout('ok', t('cd_same'));
+  const lines = Array.isArray(c.diff) ? c.diff.map(String) : String(c.diff ?? '').split('\n');
+  if (lines.at(-1) === '') lines.pop();
+  // Only the first two lines are the ---/+++ header: a removed "-- comment" line also starts with "---".
+  const cls = (l, i) => (i < 2 && /^(---|\+\+\+)( |$)/.test(l) ? 'dh' : l.startsWith('@@') ? 'hunk' : l[0] === '+' ? 'add' : l[0] === '-' ? 'del' : '');
+  const kinds = lines.map(cls), changed = kinds.filter((k) => k === 'add' || k === 'del').length;
+  return head + `<p class="sub" style="margin:8px 0 0">${t('cd_diff', { n: changed })} · ${t('cd_legend')}</p>`
+    + (lines.length >= 2000 ? callout('warn', t('cd_trunc')) : '')
+    + `<pre class="code diff">${lines.map((l, i) => `<span class="${kinds[i]}">${esc(l) || ' '}</span>`).join('')}</pre>`;
+}
+function runDiff() {
+  const path = $('cfgPath').value.trim();
+  if (!path.startsWith('/')) { state.errors.ConfigDiff = t('cd_bad_path'); renderFileCheck(); return; }
+  if (needCreds('ConfigDiff', ['source', 'target'])) return;
+  start('ConfigDiff', '/api/config-diff', { source: cred('source'), target: cred('target'), expectedFingerprints: fps(), path });
+}
+
 function renderAllViews() {
-  renderConnect(); renderReport(); renderScan(); renderClone(); renderCutover(); renderDns();
+  renderConnect(); renderReport(); renderScan(); renderClone(); renderCutover(); renderDns(); renderFileCheck();
   renderProgress('Clone'); renderProgress('Cutover');
 }
 
@@ -1699,6 +1949,7 @@ function setLang(l, save) {
   document.querySelectorAll('[data-i18n-ph]').forEach((el) => el.setAttribute('placeholder', t(el.dataset.i18nPh)));
   document.querySelectorAll('[data-i18n-tip]').forEach((el) => el.setAttribute('title', t(el.dataset.i18nTip)));
   document.querySelectorAll('[data-lang]').forEach((b) => b.setAttribute('aria-pressed', String(b.dataset.lang === l)));
+  document.querySelectorAll('[data-req]').forEach((el) => { el.innerHTML = reqBadge(el.dataset.req, el.dataset.reqNote); });
   $('log').dataset.empty = t('log_empty');
   $('logCount').textContent = t('log_lines', { n: LOG.lines.length });
   applyTheme();
@@ -1778,7 +2029,13 @@ $('scanOut').addEventListener('change', (e) => {
   const el = e.target, s = state.scan;
   if (!s) return;
   if (el.dataset.i != null) {
-    state.sel.set(s.dirs[Number(el.dataset.i)].path, el.checked);
+    const p = s.dirs[Number(el.dataset.i)].path;
+    state.sel.set(p, el.checked);
+    el.closest('.dir').classList.toggle('off', !el.checked);
+    if (state.dirOpen.has(p)) { renderScan(); $('scanOut').querySelector(`[data-i="${el.dataset.i}"]`)?.focus(); } // child checkboxes follow the parent
+    render();
+  } else if (el.dataset.child != null) {
+    state.childSel.set(el.dataset.child, el.checked);
     el.closest('.dir').classList.toggle('off', !el.checked);
     render();
   } else if (el.dataset.all) {
@@ -1790,13 +2047,22 @@ $('scanOut').addEventListener('change', (e) => {
   }
 });
 $('scanQ').addEventListener('input', renderScan);
+$('scanOut').addEventListener('click', (e) => {
+  const b = e.target.closest('[data-open-dir]');
+  if (!b || !state.scan) return;
+  const i = b.dataset.openDir, p = state.scan.dirs[Number(i)].path;
+  if (state.dirOpen.has(p)) state.dirOpen.delete(p);
+  else { state.dirOpen.add(p); if (!state.scanDir[p]) openDir(p); }
+  renderScan();
+  $('scanOut').querySelector(`[data-open-dir="${i}"]`)?.focus();
+});
 
 // Credentials or mode changed → preflight / connect results no longer apply; the scan only if source or mode changed.
 const invalidate = () => {
   if (state.busy) return;
   if (state.preflight) { state.preflight = null; state.cloned = false; state.fpOk = false; renderReport(); renderCutover(); }
   if (state.connect) { state.connect = null; renderConnect(); }
-  if (state.scan && state.scanKey !== scanKey()) { state.scan = null; state.sel = new Map(); renderScan(); }
+  if (state.scan && state.scanKey !== scanKey()) { state.scan = null; state.sel = new Map(); Object.assign(state, freshDirs()); renderScan(); }
   render();
 };
 $('btnClear').onclick = () => {
@@ -1830,6 +2096,19 @@ $('btnCutover').onclick = () => {
 };
 $('dnsOut').addEventListener('click', (e) => {
   if (e.target.closest('#btnDnsCheck')) start('DnsCheck', '/api/dns-check', dnsCheckBody(state.preflight?.domains || []));
+});
+$('btnVerify').onclick = () => {
+  if (needCreds('Verify', ['source', 'target'])) return;
+  start('Verify', '/api/verify', { source: cred('source'), target: cred('target'), expectedFingerprints: fps(), paths: verifyPaths(), excludePaths: pathsSel().excludePaths || [], checksum: $('vfChecksum').checked });
+};
+$('btnDiff').onclick = runDiff;
+$('cfgPath').addEventListener('keydown', (e) => { if (e.key === 'Enter' && !$('btnDiff').disabled) runDiff(); });
+// Quick pick: fill the path and compare right away when allowed.
+$('fileCheck').addEventListener('click', (e) => {
+  const q = e.target.closest('[data-cfg]');
+  if (!q) return;
+  $('cfgPath').value = q.dataset.cfg;
+  if (!$('btnDiff').disabled) runDiff();
 });
 $('btnRollback').onclick = () => {
   if (!confirm(t('confirm_rb'))) return;
@@ -1896,6 +2175,21 @@ function demoScan(up) {
     symlinks: [{ link: '/var/www/shop/storage', target: '/mnt/uploads/storage' }],
     warnings: [L2('/var/cache: du quá 20 giây, bỏ qua đo dung lượng.', '/var/cache: du took over 20 s, size skipped.')],
   };
+}
+const DEMO_KIDS = {
+  '/var/www': [['shop', 0.62], ['api', 0.21], ['shop-staging', 0.12], ['html', 0.01]],
+  '/home': [['deploy', 0.83], ['ubuntu', 0.1], ['backup', 0.05]],
+  '/srv': [['shop', 0.5], ['report', 0.3], ['exports', 0.15]],
+  '/opt': [['node-v20', 0.6], ['old-tools', 0.3], ['scripts', 0.05]],
+  '/var/backups': [['mysql-2026-11', 0.55], ['mysql-2026-10', 0.4], ['dpkg', 0.01]],
+};
+// Unified diff like `diff -u --label source --label target`; '' = identical.
+function demoDiff(p, body) {
+  if (p === '/etc/hosts') return ['--- source', '+++ target', '@@ -1,6 +1,6 @@', ' 127.0.0.1 localhost', '-127.0.1.1 shop-old', `-${body.source.host} shop.example.com`,
+    '+127.0.1.1 shop-new', `+${body.target.host} shop.example.com`, ' ', ' # The following lines are desirable for IPv6 capable hosts', ' ::1     ip6-localhost ip6-loopback'].join('\n');
+  if (p === '/etc/nginx/nginx.conf') return ['--- source', '+++ target', '@@ -1,8 +1,9 @@', ' user www-data;', '-worker_processes 2;', '+worker_processes auto;', ' pid /run/nginx.pid;',
+    '+error_log /var/log/nginx/error.log;', ' include /etc/nginx/modules-enabled/*.conf;', ' ', ' events {', '-\tworker_connections 768;', '+\tworker_connections 1024;', ' }'].join('\n');
+  return '';
 }
 function demoRun(job, body) {
   const ev = [];
@@ -1990,6 +2284,32 @@ function demoRun(job, body) {
     ];
     for (const x of res) log(300, `${x.ok ? '✓' : '!'} ${x.domain}: DNS ${x.dns} (${x.addresses.join(', ')}), HTTPS ${x.https} (VPS cũ ${x.expected})`);
     fin(300, { results: res, ok: false });
+  } else if (job === 'ScanDir') {
+    const p = body.path, total = state.scan?.dirs.find((d) => d.path === p)?.bytes || GiB;
+    const kids = DEMO_KIDS[p] || [['data', 0.55], ['cache', 0.25], ['old', 0.12], ['tmp', 0.03]];
+    log(400, `du -xk --max-depth=1 -- ${p} | sort -rn | head -n 51`);
+    log(500, `${p}: ${kids.length} thư mục con`);
+    fin(300, { path: p, bytes: total, children: kids.map(([n, f]) => ({ path: `${p}/${n}`, bytes: Math.round(total * f) })), timedOut: false });
+  } else if (job === 'Verify') {
+    // After Clone the source apps keep writing → a few changed/missing files; after Cutover only an extra one.
+    const live = !state.cutover?.ok, hot = body.paths.includes('/var/www') ? '/var/www' : body.paths[0];
+    const res = body.paths.map((p) => {
+      const sample = [];
+      if (p === hot && live) {
+        sample.push({ kind: 'changed', file: 'shop/storage/logs/laravel.log' }, { kind: 'changed', file: 'shop/public/sitemap.xml' },
+          { kind: 'missing', file: 'shop/storage/framework/sessions/7f3a9c1e' });
+        if (body.checksum) sample.push({ kind: 'changed', file: 'shop/public/build/app.js' });
+      } else if (p === hot) sample.push({ kind: 'extra', file: 'shop/storage/framework/cache/data/4b/1d/4b1d0e' });
+      if (p === '/home' && live) sample.push({ kind: 'changed', file: 'deploy/.bash_history' });
+      const n = (k) => sample.filter((s) => s.kind === k).length;
+      return { path: p, missing: n('missing'), changed: n('changed'), extra: n('extra'), sample, timedOut: false };
+    });
+    for (const r of res) log(350, `rsync -n ${body.checksum ? '-c ' : ''}${r.path}/: ${r.missing} thiếu, ${r.changed} khác, ${r.extra} thừa`);
+    fin(300, { ok: res.every((r) => !r.missing && !r.changed), checksum: !!body.checksum, paths: res });
+  } else if (job === 'ConfigDiff') {
+    const p = body.path, diff = demoDiff(p, body);
+    log(500, `So sánh ${p}: ${diff ? `khác ${diff.split('\n').filter((l, i) => i > 1 && /^[+-]/.test(l)).length} dòng` : 'giống'}`);
+    fin(300, { path: p, same: !diff, diff, source: { exists: true, bytes: 1480 }, target: { exists: true, bytes: diff ? 1512 : 1480 } });
   } else if (job === 'Rollback') {
     log(600, 'Khởi động lại mysql, docker (3 container), pm2 (deploy) trên VPS cũ…');
     fin(900, { ok: true });

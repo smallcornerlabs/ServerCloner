@@ -116,6 +116,25 @@ describe('integration (a): non-docker clone', { skip, timeout: LONG }, () => {
     assert.equal(dtry(DST, 'test -e /srv/skipme && echo yes'), null, 'excluded /srv/skipme copied');
   });
 
+  let verify;
+  test('inspect after pass 1: verifyFiles finds 0 diffs, then a source edit; configDiff shows a diff', { timeout: LONG }, async () => {
+    const inspect = await import('../../lib/inspect.js');
+    const opts = { source, target, expectedFingerprints: report.fingerprints, paths: ['/var/www', '/home', '/var/log'] };
+    verify = await inspect.verifyFiles(opts, sink.log);
+    assert.deepEqual(verify.paths.map((p) => p.path), ['/var/www', '/home'], '/var/log must be skipped');
+    for (const p of verify.paths) assert.deepEqual([p.missing, p.changed, p.error], [0, 0, undefined], JSON.stringify(p));
+    dexec(SRC, "printf '// v\\n' >> /var/www/app/server.js"); // harmless for the running app; pass 2 carries it
+    const again = await inspect.verifyFiles({ ...opts, paths: ['/var/www'] }, sink.log);
+    assert.equal(again.ok, false);
+    assert.ok(again.paths[0].sample.some((s) => s.kind === 'changed' && s.file === '/var/www/app/server.js'), JSON.stringify(again));
+    assert.equal(dtry(SRC, 'grep -c sync-clouds-tmp /root/.ssh/authorized_keys') ?? '0', '0', 'temp key left on source');
+    assert.equal(dtry(DST, 'ls /run/sync-clouds/vf* 2>/dev/null'), null, 'temp key files left on target');
+    const cd = await inspect.configDiff({ source, target, expectedFingerprints: report.fingerprints, path: '/etc/hostname' }, sink.log);
+    assert.equal(cd.same, false);
+    assert.ok(cd.diff.includes(`-${SRC.slice(0, 60)}`) && cd.diff.includes(`+${DST.slice(0, 60)}`), cd.diff);
+    assert.ok(!sink.lines.some((l) => l.includes(SRC.slice(0, 60)) && l.startsWith('So sánh')), 'file content reached the log');
+  });
+
   let finalResult;
   test('pass 2 (final, reboot:false, replaceIp)', { timeout: LONG }, async () => {
     dexec(SRC, 'echo late-change > /var/www/app/late.txt'); // delta only pass 2 can carry
@@ -189,6 +208,6 @@ describe('integration (a): non-docker clone', { skip, timeout: LONG }, () => {
 
   test('no credential ever reached log() or results', () => {
     assert.ok(sink.lines.length > 0, 'log() was never called');
-    assertNoSecrets(assert, [...sink.lines, report, check, finalResult], [SRC_PW, DST_PW]);
+    assertNoSecrets(assert, [...sink.lines, report, check, verify, finalResult], [SRC_PW, DST_PW]);
   });
 });

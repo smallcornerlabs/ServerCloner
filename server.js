@@ -5,7 +5,8 @@ import { homedir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { preflight, sync, rollbackSource, connectCheck, scanDirs, validateSelPaths, attachJob, JOB_ID } from './lib/migrate.js';
-import { normExtraPath } from './lib/upgrade.js';
+import { normExtraPath, normSelPath } from './lib/upgrade.js';
+import * as inspect from './lib/inspect.js';
 import { dnsCheck, validDnsCheck } from './lib/dns-check.js';
 
 const MAX_BODY = 1024 * 1024;
@@ -58,6 +59,15 @@ function validExtraPaths(a) {
   });
 }
 
+// Paths for the read-only inspect jobs (verify / scan-dir / config-diff): same rules as the scan selection.
+function validPath(p, name = 'path') {
+  try { return normSelPath(p, name); } catch (e) { throw new HttpError(400, e.message); }
+}
+function validPaths(a) {
+  if (!Array.isArray(a) || a.length < 1 || a.length > 50) throw new HttpError(400, 'paths phải là mảng 1–50 path');
+  return [...new Set(a.map((p) => validPath(p, 'paths')))];
+}
+
 // includePaths / excludePaths from the folder scan (same rules as lib preflight/sync).
 function validSel(b) {
   try {
@@ -97,7 +107,8 @@ function sendJson(res, status, obj) {
   res.end(JSON.stringify(obj));
 }
 
-export function createServer({ logDir = process.env.SERVER_CLONER_LOG_DIR || join(homedir(), '.server-cloner', 'logs') } = {}) {
+// `jobs` overrides the inspect functions (tests only).
+export function createServer({ logDir = process.env.SERVER_CLONER_LOG_DIR || join(homedir(), '.server-cloner', 'logs'), jobs = inspect } = {}) {
   const clients = new Set();
   let busy = false;
   let job = null;
@@ -114,7 +125,8 @@ export function createServer({ logDir = process.env.SERVER_CLONER_LOG_DIR || joi
     return (s) => secrets.reduce((t, sec) => t.split(sec).join('***'), String(s));
   };
 
-  function startJob(name, creds, run) {
+  // logResult:false keeps the result (e.g. file contents that may hold secrets) out of the local log file; SSE still gets it.
+  function startJob(name, creds, run, { logResult = true } = {}) {
     if (busy) throw new HttpError(409, 'Đang có job khác chạy');
     busy = true;
     job = name;
@@ -147,7 +159,9 @@ export function createServer({ logDir = process.env.SERVER_CLONER_LOG_DIR || joi
       fileFail(e);
     }
     const finish = (status, result) => {
-      write(`${status} ${redact(JSON.stringify(result ?? null, (_k, v) => (typeof v === 'string' ? redact(v) : v)))}`);
+      write(logResult || status === 'error'
+        ? `${status} ${redact(JSON.stringify(result ?? null, (_k, v) => (typeof v === 'string' ? redact(v) : v)))}`
+        : `${status} {"logged":false}`);
       if (file) file.end();
       file = false;
       busy = false;
@@ -202,6 +216,30 @@ export function createServer({ logDir = process.env.SERVER_CLONER_LOG_DIR || joi
       const expectedFingerprints = validFps(f, f?.source === undefined ? ['target'] : ['source', 'target'], true);
       if (typeof b.id !== 'string' || b.id.length > 100 || !JOB_ID.test(b.id)) throw new HttpError(400, 'id không hợp lệ');
       startJob('Attach', [source, target], (log) => attachJob({ source, target, expectedFingerprints, id: b.id }, log));
+    },
+    // Read-only checks (lib/inspect.js). Fingerprints required: these run after Clone, never trust-on-first-use.
+    '/api/verify': (b) => {
+      const source = validCred(b.source, 'source'), target = validCred(b.target, 'target');
+      const expectedFingerprints = validFps(b.expectedFingerprints, ['source', 'target'], true);
+      const paths = validPaths(b.paths);
+      const { excludePaths } = validSel({ excludePaths: b.excludePaths }); // unticked scan rows / subfolders
+      if (b.checksum !== undefined && typeof b.checksum !== 'boolean') throw new HttpError(400, 'checksum phải là true/false');
+      const checksum = b.checksum === true;
+      startJob('Verify', [source, target], (log) => jobs.verifyFiles({ source, target, expectedFingerprints, paths, excludePaths, checksum }, log));
+    },
+    '/api/scan-dir': (b) => {
+      const source = validCred(b.source, 'source');
+      const expectedFingerprints = validFps(b.expectedFingerprints, ['source'], true);
+      const path = validPath(b.path);
+      if (inspect.SPECIAL.test(path)) throw new HttpError(400, `Không quét được ${path} (filesystem ảo)`);
+      startJob('ScanDir', [source], (log) => jobs.scanDir({ source, expectedFingerprints, path }, log));
+    },
+    '/api/config-diff': (b) => {
+      const source = validCred(b.source, 'source'), target = validCred(b.target, 'target');
+      const expectedFingerprints = validFps(b.expectedFingerprints, ['source', 'target'], true);
+      const path = validPath(b.path);
+      if (inspect.SPECIAL.test(path)) throw new HttpError(400, `Không so sánh được file trong /proc, /sys, /dev, /run: ${path}`);
+      startJob('ConfigDiff', [source, target], (log) => jobs.configDiff({ source, target, expectedFingerprints, path }, log), { logResult: false });
     },
     '/api/rollback': (b) => {
       const source = validCred(b.source, 'source');
